@@ -1,0 +1,45 @@
+---
+title: Departure Clearance (DCL)
+---
+
+
+## Departure Clearance Request (RCD)
+
+```json
+{
+   
+    "avionicsIndicator": 80,
+    "flightIdent": "AWE121",
+    "departureAirport": "KBWI",
+    "gate": "C5",
+    "destinationAirport": "KCLT",
+    "atisId": "B",
+    "aircraftType": "A321",
+    "remark": ""
+        
+    
+}
+```
+
+## Departure Clearance Uplink (CLD)
+
+```json
+{
+ 
+    "time": "2112",
+    "date": "260720",
+    "departureAirport": "KBWI",
+    "clearanceNumber": 146,
+    "flightIdent": "AWE121",            
+    "destinationAirport": "KCLT",
+    "runway": "33L",
+    "sid": "TERPZ8",
+    "beacon": 2247,
+    "adt": "2114", // One of adt or mdi, not both
+    "mdi": "",
+    "nextFrequency": "134.500",
+    "atisId": "B",            
+    "freeText": ""
+
+}
+```

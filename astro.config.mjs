@@ -1,7 +1,7 @@
 import starlight from "@astrojs/starlight";
 import tailwindcss from "@tailwindcss/vite";
-import { defineConfig } from "astro/config";
 import mermaid from "astro-mermaid";
+import { defineConfig } from "astro/config";
 import rehypeExternalLinks from "rehype-external-links";
 import starlightLinksValidator from "starlight-links-validator";
 
@@ -43,7 +43,13 @@ export default defineConfig({
                         },
                         {
                             label: "ACARS",
-                            items: ["acars"],
+                            items: [
+                                "acars",
+                                "acars/dcl",
+                                "acars/ocl",
+                                "acars/atis",
+                                "acars/atc",
+                            ],
                         },
                     ],
                 },
