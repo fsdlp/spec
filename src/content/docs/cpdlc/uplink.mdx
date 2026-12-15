@@ -6,7 +6,7 @@ import { Badge } from '@astrojs/starlight/components';
 import Messages from '../../../components/Messages.astro';
 
 
-A message sent from an ATSU to an aircraft is known as an **uplink**. Depending on the [response attribute](#response-attributes) of a given message, an aircraft may or may not have to respond with one of the allowed [downlink](/spec/cpdlc/downlink) messages.
+A message sent from an ATC unit to an aircraft is known as an **uplink**. Depending on the [response attribute](#response-attributes) of a given message, an aircraft may or may not have to respond with one of the allowed [downlink](/spec/cpdlc/downlink) messages.
 
 
 ## Response Attributes
@@ -171,10 +171,10 @@ A message sent from an ATSU to an aircraft is known as an **uplink**. Depending 
         { id: "UM154", resp: "R", str: "RADAR SERVICES TERMINATED" },
         { id: "UM157", resp: "R", str: "CHECK STUCK MICROPHONE [frequency]" },
         { id: "UM159", resp: "N", str: "ERROR [error information]" },
-        { id: "UM160", resp: "N", str: "NEXT DATA AUTHORITY [facility ident]" },
+        { id: "UM160", resp: "N", str: "NEXT DATA AUTHORITY [logon code]" },
         { id: "UM161", resp: "N", str: "END SERVICE" },
         { id: "UM162", resp: "NE", str: "SERVICE UNAVAILABLE" },
-        { id: "UM163", resp: "N", str: "[atsu unit]" },
+        { id: "UM163", resp: "N", str: "[logon code]" },
         { id: "UM166", resp: "N", str: "DUE TO TRAFFIC" },
         { id: "UM167", resp: "N", str: "DUE TO AIRSPACE RESTRICTION" },
         { id: "UM177", resp: "NE", str: "AT PILOTS DISCRETION" },

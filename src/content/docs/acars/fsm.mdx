@@ -1,0 +1,96 @@
+---
+title: Flight System Message (FSM)
+---
+
+The Flight System Message lets the ground answer a request when the request's normal reply does not fit. For example,
+it can tell the pilot that a request was received and is being processed, or that it was rejected and the pilot should
+revert to voice.
+
+An FSM is not tied to one service. It may be sent in reply to any of these downlinks:
+
+- [B3: Request Departure Clearance](/spec/acars/dcl#b3-request-departure-clearance)
+- [B4: Departure Clearance Readback](/spec/acars/dcl#b4-departure-clearance-readback)
+- [B1: Request Oceanic Clearance](/spec/acars/ocl#b1-request-oceanic-clearance)
+- [B2: Oceanic Clearance Readback](/spec/acars/ocl#b2-oceanic-clearance-readback)
+- [B9: Request ATIS](/spec/acars/atis#b9-request-atis)
+
+An FSM is sent from the address the downlink it answers was sent to: the
+[`airport` address](/spec/transport#the-airport-address) for `B3` and `B9`, or the `atc` address for `B4`, `B1` and `B2`.
+Its envelope's `inReplyTo` is the `id` of that downlink ([replies](/spec/transport#replies)).
+
+## A4: Flight System Message
+
+ARINC 623-3 (section 5 and Attachment 9) defines the FSM with the fields below, and also the time and date it was
+sent, the ATC centre sending it, the flight identification and the type of the message being answered. FSDLP leaves
+these out because they are in the envelope's `timestamp`, `from`, `aircraft` and `inReplyTo` fields.
+
+| Key             | Required | Description                                                                      |
+|-----------------|----------|----------------------------------------------------------------------------------|
+| `status`        | If reply | `RECEIVED` or `REJECTED`. Required in a reply; absent from an [unsolicited FSM](#unsolicited-messages). |
+| `supplemental1` | No       | One of the [part 1 phrases](#supplemental-phrases).                              |
+| `minutes`       | No       | Number of minutes, with the phrase `IF NO CLEARANCE WITHIN`.                     |
+| `supplemental2` | No       | `STANDBY` or `REVERT TO VOICE PROCEDURES`.                                       |
+| `supplemental3` | No       | Reserved. See [supplemental phrases](#supplemental-phrases).                     |
+| `freeText`      | No       | Up to 80 characters.                                                             |
+
+In ARINC 623 the request being answered is identified by its message type (`RCD`, `RCL`, `CLA`, `TIS`). In FSDLP the
+airborne client finds the request from `inReplyTo`, and knows its label from there.
+
+This example rejects the oceanic clearance request the aircraft sent as message `7`:
+
+```json collapse={3-5}
+{
+    "label": "A4",
+    "id": 15,
+    "timestamp": "2026-11-26T15:23:00Z",
+    "aircraft": { "flight": "BAW123", "registration": "GBNLY" },
+    "from": { "type": "atc", "id": "EGGX" },
+    "to": { "type": "aircraft" },
+    "inReplyTo": 7,
+    "data": {
+        "status": "REJECTED",
+        "supplemental1": "ERROR IN MESSAGE",
+        "supplemental2": "REVERT TO VOICE PROCEDURES"
+    }
+}
+```
+
+When answering an ATIS request, the ground should reply `REQUEST BEING PROCESSED` followed by `STANDBY` or
+`REVERT TO VOICE PROCEDURES`.
+
+### Supplemental phrases
+
+The supplemental phrases are a closed set. Each field holds one of its phrases exactly as written here, so that the
+airborne client can both act on it and show it as it is. The phrases defined for `supplemental1` are:
+
+- `REQUEST BEING PROCESSED`
+- `REQUEST ALREADY RECEIVED`
+- `CLEARANCE CONFIRMED`
+- `IF NO CLEARANCE WITHIN`, with the number of minutes in `minutes`
+- `FLIGHT PLAN NOT HELD`
+- `ERROR IN MESSAGE`
+- `CLEARANCE CANCELED`
+- `CLEARANCE REJECT ACKNOWLEDGED`
+
+ARINC 623 writes the fourth phrase as `IF NO CLEARANCE WITHIN nn MINUTES`. FSDLP moves the number to its own field,
+so that the phrase stays the same in every message. With `minutes` set to `10`, the airborne client shows it as
+`IF NO CLEARANCE WITHIN 10 MINUTES`.
+
+ARINC 623 defines only one phrase for part 3, `PUSHBACK REQUEST RECEIVED`, which acknowledges a pushback clearance
+request. FSDLP does not include pushback clearances, so `supplemental3` is reserved.
+
+ARINC 623 suggests these phrases for the free text:
+
+- `CONTACT <ATC centre name> BY VOICE`
+- SIGMET information
+
+### Unsolicited messages
+
+ARINC 623 allows the free-text phrases above to be sent as unsolicited uplinks, not tied to any request. An
+unsolicited FSM has no `inReplyTo` and no `status`, and carries its message in `freeText`.
+
+```json
+{
+    "freeText": "CONTACT SHANWICK BY VOICE"
+}
+```

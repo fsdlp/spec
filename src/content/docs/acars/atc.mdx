@@ -1,3 +1,105 @@
 ---
 title: ATC Comms
 ---
+
+ATC Comms carries **Controller–Pilot Data Link Communications (CPDLC)** between the aircraft and ATC units. It is the
+ATCComm application of ARINC 622: CPDLC messages are sent as ACARS messages with label `AA` (uplink) or `BA`
+(downlink), with the envelope's `from` or `to` set to the [logon code](/spec/transport#logon-codes) of the ATC unit.
+
+Before exchanging CPDLC messages with a unit, the aircraft must be [logged on](/spec/acars/afn) to it, and the unit
+must have [connected](/spec/cpdlc/connections) to the aircraft. The CPDLC pages describe:
+
+- [Connections](/spec/cpdlc/connections): how a unit connects to the aircraft, and how the connection is ended.
+- [Uplink](/spec/cpdlc/uplink) and [Downlink](/spec/cpdlc/downlink): the message elements in each direction, and the
+  responses they require.
+- [Parameters](/spec/cpdlc/parameters): the types of the values inside message elements.
+
+## Message types
+
+Every ATC Comms message has a `type`. In ARINC 622 this is the message's IMI.
+
+| Type  | Label | Direction | ARINC 622 IMI | Message                                                                  |
+|-------|-------|-----------|---------------|--------------------------------------------------------------------------|
+| `CR1` | `AA`  | Uplink    | `CR1`         | [Connection request](/spec/cpdlc/connections#request)                    |
+| `UP`  | `AA`  | Uplink    | `AT1`         | Standard uplink, including a [termination request](/spec/cpdlc/connections#request-1) |
+| `DR1` | `AA`  | Uplink    | `DR1`         | [Disconnect](/spec/cpdlc/connections#unit-offline), sent when the unit goes offline |
+| `CC1` | `BA`  | Downlink  | `CC1`         | [Connection confirm](/spec/cpdlc/connections#confirm)                    |
+| `DR1` | `BA`  | Downlink  | `DR1`         | [Connection reject](/spec/cpdlc/connections#reject), [termination confirm](/spec/cpdlc/connections#confirm-1) or [disconnect](/spec/cpdlc/connections#pilot-logoff) |
+| `DN`  | `BA`  | Downlink  | `AT1`         | Standard downlink, including a [termination reject](/spec/cpdlc/connections#reject-1) |
+
+## AA: ATCComm Uplink
+
+| Key        | Required | Description                                                                            |
+|------------|----------|----------------------------------------------------------------------------------------|
+| `type`     | Yes      | `CR1`, `UP` or `DR1`.                                                                  |
+| `elements` | Yes      | The [uplink message elements](/spec/cpdlc/uplink#list-of-messages), in order. Each has an `id` and its `parameters`. Empty for `DR1`. |
+| `min`      | Yes      | Message identification number.                                                         |
+| `mrn`      | No       | Message reference number: the `min` of the downlink this message answers. Omitted if it answers none. |
+
+```json collapse={3-5}
+{
+    "label": "AA",
+    "id": 57,
+    "timestamp": "2026-12-15T12:40:00Z",
+    "aircraft": { "flight": "AWE121", "registration": "N674AW" },
+    "from": { "type": "atc", "id": "EDYY" },
+    "to": { "type": "aircraft" },
+    "data": {
+        "type": "UP",
+        "elements": [
+            { "id": "UM20", "parameters": [{ "type": "alt-fl", "value": 360 }] }
+        ],
+        "min": 4
+    }
+}
+```
+
+## BA: ATCComm Downlink
+
+| Key        | Required | Description                                                                            |
+|------------|----------|----------------------------------------------------------------------------------------|
+| `type`     | Yes      | `CC1`, `DR1` or `DN`.                                                                  |
+| `elements` | Yes      | The [downlink message elements](/spec/cpdlc/downlink#list-of-messages), in order. Each has an `id` and its `parameters`. May be empty for `CC1` and `DR1`. |
+| `min`      | Yes      | Message identification number.                                                         |
+| `mrn`      | No       | Message reference number: the `min` of the uplink this message answers. Omitted if it answers none. |
+
+```json collapse={3-5}
+{
+    "label": "BA",
+    "id": 12,
+    "timestamp": "2026-12-15T12:40:20Z",
+    "aircraft": { "flight": "AWE121", "registration": "N674AW" },
+    "from": { "type": "aircraft" },
+    "to": { "type": "atc", "id": "EDYY" },
+    "inReplyTo": 57,
+    "data": {
+        "type": "DN",
+        "elements": [
+            { "id": "DM0", "parameters": [] }
+        ],
+        "min": 9,
+        "mrn": 4
+    }
+}
+```
+
+## Message numbers
+
+Each side numbers the CPDLC messages it sends with `min`, and refers to a message it is answering with `mrn`.
+
+- `min` shall be an integer from 0 to 63. Each side increases it by one with each message it sends to a unit, and
+  starts again at 0 after 63.
+- `mrn` shall be the `min` of the message being answered. A message that answers none has no `mrn`.
+
+`min` and `mrn` are separate from the envelope's `id`. The `id` numbers every message on the connection, while `min`
+and `mrn` link the messages of one CPDLC dialogue with one unit.
+
+A message with an `mrn` is a [reply](/spec/transport#replies), so its envelope also carries `inReplyTo`: the `id` of
+the message whose `min` is the `mrn`. A `CC1` or `DR1` answering a `CR1` is a reply too. The two fields shall refer to
+the same message.
+
+## Data authority
+
+The aircraft exchanges `UP` and `DN` messages only with its Current Data Authority (CDA). The CDA, the Next Data
+Authority (NDA), and the reply to an uplink from any other unit are defined in
+[Connections](/spec/cpdlc/connections).

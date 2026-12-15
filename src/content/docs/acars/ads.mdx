@@ -1,0 +1,387 @@
+---
+title: ADS-C
+---
+
+**Automatic Dependent Surveillance – Contract (ADS-C)** lets an ATC unit receive reports of the aircraft's position and
+intentions without any action by the pilot. The unit sets up a **contract** that says what the aircraft should report
+and when, and the aircraft then sends reports automatically. FSDLP follows FANS 1/A ADS-C as described in RTCA
+DO-258A, with the data in JSON instead of ARINC 745 binary.
+
+ADS-C messages are sent with label `A6` (uplink: contract requests) and `B6` (downlink: reports and replies), with the
+envelope's `from` or `to` set to the [logon code](/spec/transport#logon-codes) of the ATC unit. Every message has a
+`type`.
+
+ADS-C values use plain units: latitude and longitude in decimal degrees, altitudes in feet, speeds in knots, Mach as a
+decimal, vertical rates in feet per minute, temperatures in degrees Celsius, directions in degrees true, distances in
+nautical miles and times as ISO 8601 UTC date-times.
+
+:::note
+FSDLP has no separate position report labels. A pilot who needs to send a position report uses the CPDLC message
+`DM48 POSITION REPORT` in [ATC Comms](/spec/acars/atc).
+:::
+
+## Connections
+
+Each ATC unit that sends the aircraft an ADS-C contract request has an **ADS-C connection** with it. There is no
+message to set up a connection: the first `A6` from a unit creates it.
+
+- An aircraft shall only accept ADS-C requests from a unit it is [logged on](/spec/acars/afn) to, whose `FN_AK`
+  accepted the `ads` application.
+- An aircraft shall support at least four ADS-C connections at once. If it receives a request from a new unit while
+  it has no free connection, it shall reply with a [`disconnect`](#disconnect) with reason `1`.
+- Each connection can have at most one periodic contract and one event contract at a time, plus any number of demand
+  contracts. Requests on one connection do not affect any other connection.
+- If a connection has had no contract for **16 minutes**, the aircraft shall end it.
+- A connection also ends when the [logon](/spec/acars/afn#ending-a-logon) with the unit ends. When a unit goes
+  offline, the provider client sends a [`cancel-all`](#cancel-all) from it on its behalf.
+
+Each contract has a **contract number** from 0 to 255, chosen by the unit. The aircraft uses 255 for its default
+emergency contract, so units should not use it.
+
+## Contracts
+
+| Contract   | Request type | Reports sent                                                                  |
+|------------|--------------|-------------------------------------------------------------------------------|
+| Periodic   | `periodic`   | At a regular interval, until cancelled or replaced.                           |
+| Event      | `event`      | When one of the requested events happens, until cancelled or all events have happened. |
+| Demand     | `demand`     | Once, straight away. A demand contract does not change any other contract.    |
+
+The aircraft shall answer every request within **5 seconds**: with an [`ack`](#ack) if it can comply in full, a
+[`non-compliance`](#non-compliance) if it can only comply in part, or a [`nak`](#nak) if the request is invalid. An
+invalid request is ignored. After three `nak` replies in a row on the same connection, the aircraft shall cancel all of
+that connection's contracts and end it.
+
+The `ack`, `non-compliance` or `nak` is a [reply](/spec/transport#replies) to the request, and carries its `id` in
+`inReplyTo`. So does the `disconnect` that answers a `cancel-all`. Reports are not replies: they are linked to their
+contract by its contract number.
+
+For a periodic or demand contract, the first report follows the reply. If the contract asks for the
+[intent group](#report-groups), the first report may take up to 60 seconds.
+
+### Report groups
+
+Every report contains the basic group: the aircraft's position, altitude, the time of the position, and its accuracy.
+Periodic and demand contracts can ask for these extra groups:
+
+| Group             | Key in requests and reports | Contents                                                                    |
+|-------------------|-----------------------------|-----------------------------------------------------------------------------|
+| Flight ID         | `flightId`                  | Aircraft identification, as in item 7 of the flight plan.                   |
+| Earth reference   | `earthReference`            | True track, ground speed and vertical rate.                                 |
+| Air reference     | `airReference`              | True heading, Mach and vertical rate.                                       |
+| Meteorological    | `meteorological`            | Wind speed, wind direction and temperature.                                 |
+| Predicted route   | `predictedRoute`            | The next and next-plus-one waypoints.                                       |
+| Intent            | `intent`                    | Where the aircraft expects to be over the coming minutes.                   |
+| Airframe ID       | `airframeId`                | The aircraft's 24-bit ICAO address.                                         |
+
+In a request, each group has a **modulus**: the group is included in every *n*th report. A modulus of 1 includes it in
+every report. In a periodic request that changes an existing contract, a modulus of 0 removes the group.
+
+An aircraft that cannot supply a group at all, for example because the simulator has no temperature data, shall say
+so with a [`non-compliance`](#non-compliance) and send the reports without it. A value that is only unavailable for the
+moment is left out of the report.
+
+## A6: Request ADS Reports
+
+### periodic
+
+Sets up a periodic contract, or changes the existing one.
+
+| Key        | Required | Description                                                                                       |
+|------------|----------|---------------------------------------------------------------------------------------------------|
+| `type`     | Yes      | `periodic`                                                                                        |
+| `contract` | Yes      | Contract number.                                                                                  |
+| `interval` | No       | Seconds between reports. At least 64. If absent, 304 seconds.                                      |
+| `emergency`| No       | `true` to change the emergency periodic contract during [emergency mode](#emergency-mode).          |
+| `groups`   | No       | The extra groups, each with its modulus. `intent` also needs `projectionTime`, the number of minutes ahead to project, from 1 to 255. |
+
+```json
+{
+    "type": "periodic",
+    "contract": 1,
+    "interval": 900,
+    "groups": {
+        "flightId": 1,
+        "earthReference": 1,
+        "meteorological": 2,
+        "predictedRoute": 1,
+        "intent": { "modulus": 4, "projectionTime": 30 }
+    }
+}
+```
+
+If the aircraft already has a periodic contract on the connection, the request changes it: the contract number and
+interval are replaced, groups in the request are added or have their modulus changed, and other groups stay as they
+were. If `interval` is less than 64, the aircraft shall use 64 and send a `non-compliance` for `interval`.
+
+During [emergency mode](#emergency-mode), the unit may change the emergency periodic contract by sending a `periodic`
+request with `emergency` set to `true`. A `periodic` request whose `emergency` does not match the mode of the
+connection is invalid.
+
+### demand
+
+Asks for a single report.
+
+| Key        | Required | Description                                   |
+|------------|----------|-----------------------------------------------|
+| `type`     | Yes      | `demand`                                      |
+| `contract` | Yes      | Contract number.                              |
+| `groups`   | No       | The extra groups to include, as in `periodic`. |
+
+```json
+{
+    "type": "demand",
+    "contract": 2,
+    "groups": { "flightId": 1, "predictedRoute": 1 }
+}
+```
+
+### event
+
+Sets up an event contract, replacing any existing one. At least one event is required.
+
+| Key        | Required | Description                                                                                                     |
+|------------|----------|-----------------------------------------------------------------------------------------------------------------|
+| `type`     | Yes      | `event`                                                                                                         |
+| `contract` | Yes      | Contract number.                                                                                                |
+| `events`   | Yes      | The events to report, as listed below.                                                                          |
+
+| Event key          | Value                                     | Report sent when                                                                    |
+|--------------------|-------------------------------------------|-------------------------------------------------------------------------------------|
+| `verticalRate`     | Threshold in ft/min, not 0                | A positive threshold: the rate of climb goes above it. A negative threshold: the rate of descent goes beyond it. |
+| `altitudeRange`    | `ceiling` and `floor` in feet             | The altitude goes above `ceiling` or below `floor`. `ceiling` shall be greater than `floor`. |
+| `lateralDeviation` | Threshold in nautical miles, above 0      | The aircraft is further than the threshold from its active flight plan, including when it starts flying an offset. |
+| `waypointChange`   | `true`                                    | The next or next-plus-one waypoint changes, because a waypoint is passed or the flight plan changes. |
+
+`verticalRate`, `altitudeRange` and `lateralDeviation` are each reported once. `waypointChange` is reported every time
+it happens. The contract ends when all of its events have been reported, unless it includes `waypointChange`.
+
+The report for a `verticalRate` event includes the earth reference group. The report for a `waypointChange` event
+includes the predicted route group.
+
+```json
+{
+    "type": "event",
+    "contract": 3,
+    "events": {
+        "verticalRate": -2000,
+        "altitudeRange": { "ceiling": 37000, "floor": 35000 },
+        "lateralDeviation": 5,
+        "waypointChange": true
+    }
+}
+```
+
+### cancel
+
+Cancels one contract. The aircraft replies with an `ack`, or a `nak` with reason `5` if no contract on the connection
+has that number.
+
+```json
+{
+    "type": "cancel",
+    "contract": 3
+}
+```
+
+### cancel-all
+
+Cancels every contract on the connection and ends the connection. The aircraft replies with a
+[`disconnect`](#disconnect) with reason `8`.
+
+```json
+{
+    "type": "cancel-all"
+}
+```
+
+### cancel-emergency
+
+Ends [emergency mode](#emergency-mode) on the connection. `contract` shall not be the number of a contract already on
+the connection.
+
+```json
+{
+    "type": "cancel-emergency",
+    "contract": 4
+}
+```
+
+## B6: Provide ADS Report
+
+### report
+
+| Key              | Required | Description                                                                                         |
+|------------------|----------|-----------------------------------------------------------------------------------------------------|
+| `type`           | Yes      | `report`                                                                                            |
+| `contract`       | Yes      | Number of the contract the report is for.                                                           |
+| `trigger`        | Yes      | Why the report was sent: `periodic`, `emergency`, `demand`, or the event key (`verticalRate`, `altitudeRange`, `lateralDeviation`, `waypointChange`). |
+| `position`       | Yes      | `lat` and `lon` of the aircraft.                                                                    |
+| `altitude`       | Yes      | Pressure altitude, uncorrected for local pressure.                                                  |
+| `time`           | Yes      | Time of the position. It shall be within 1 second of when the position was measured.               |
+| `fom`            | Yes      | Figure of merit: the accuracy of the position, from 0 to 7 (see below).                             |
+| `flightId`       | No       | The flight ID group.                                                                                |
+| `earthReference` | No       | `track`, `groundSpeed`, `verticalRate`.                                                             |
+| `airReference`   | No       | `heading`, `mach`, `verticalRate`.                                                                  |
+| `meteorological` | No       | `windSpeed`, `windDirection`, `temperature`.                                                        |
+| `predictedRoute` | No       | `next`, with `position`, `altitude` and `eta`, and `nextPlusOne`, with `position` and `altitude`.   |
+| `intent`         | No       | `points`: up to 10 points where a change in altitude, track or speed is expected, each with `distance` and `track` from the previous point (or the aircraft), `altitude` and `eta`. `projected`: the `position`, `altitude` and `eta` where the aircraft expects to be at the end of the projection time. |
+| `airframeId`     | No       | The 24-bit ICAO address, as six hexadecimal digits.                                                 |
+
+Vertical rates are inertial. If the aircraft is flying an offset, the predicted route and intent describe the offset
+path.
+
+| FOM | Position accuracy (95%)  |
+|-----|--------------------------|
+| `0` | Navigation lost          |
+| `1` | Within 30 NM             |
+| `2` | Within 15 NM             |
+| `3` | Within 8 NM              |
+| `4` | Within 4 NM              |
+| `5` | Within 1 NM              |
+| `6` | Within 0.25 NM           |
+| `7` | Within 0.05 NM           |
+
+```json collapse={3-5}
+{
+    "label": "B6",
+    "id": 214,
+    "timestamp": "2026-12-15T14:30:13Z",
+    "aircraft": { "flight": "BAW123", "registration": "GBNLY" },
+    "from": { "type": "aircraft" },
+    "to": { "type": "atc", "id": "EGGX" },
+    "data": {
+        "type": "report",
+        "contract": 1,
+        "trigger": "periodic",
+        "position": { "lat": 55.0012, "lon": -15.0004 },
+        "altitude": 36000,
+        "time": "2026-12-15T14:30:12Z",
+        "fom": 6,
+        "flightId": "BAW123",
+        "earthReference": { "track": 268.4, "groundSpeed": 482, "verticalRate": 0 },
+        "meteorological": { "windSpeed": 64, "windDirection": 285, "temperature": -54 },
+        "predictedRoute": {
+            "next": {
+                "position": { "lat": 55.0, "lon": -20.0 },
+                "altitude": 36000,
+                "eta": "2026-12-15T14:52:40Z"
+            },
+            "nextPlusOne": {
+                "position": { "lat": 54.0, "lon": -30.0 },
+                "altitude": 36000
+            }
+        }
+    }
+}
+```
+
+### ack
+
+Accepts a request in full.
+
+```json
+{
+    "type": "ack",
+    "contract": 1
+}
+```
+
+### nak
+
+Rejects an invalid request. The request is ignored, and any contract it would have changed stays as it was.
+
+| Reason | Meaning                                                                            |
+|--------|------------------------------------------------------------------------------------|
+| `3`    | Event request with no events.                                                      |
+| `4`    | The request does not match the connection's mode (normal or emergency).            |
+| `5`    | `cancel` names a contract that does not exist.                                     |
+| `6`    | The contract number is already in use on the connection.                           |
+| `7`    | Unknown request `type`.                                                            |
+| `8`    | Other error.                                                                       |
+| `9`    | A required field is missing.                                                       |
+| `10`   | `altitudeRange` floor is not below its ceiling.                                    |
+| `11`   | `verticalRate` threshold is 0.                                                     |
+| `12`   | `intent` projection time is 0.                                                     |
+| `13`   | `lateralDeviation` threshold is 0.                                                 |
+
+The reason codes are those of DO-258A. Its reasons `1` and `2`, for duplicated fields in the binary request, cannot
+occur in JSON.
+
+```json
+{
+    "type": "nak",
+    "contract": 3,
+    "reason": 10
+}
+```
+
+### non-compliance
+
+Accepts a request, but says which parts the aircraft cannot supply. The contract is set up without them.
+
+| Key           | Required | Description                                                                                         |
+|---------------|----------|-----------------------------------------------------------------------------------------------------|
+| `type`        | Yes      | `non-compliance`                                                                                    |
+| `contract`    | Yes      | Contract number.                                                                                    |
+| `unsupported` | Yes      | The group keys, event keys, or `interval`, that the aircraft cannot comply with.                    |
+
+```json
+{
+    "type": "non-compliance",
+    "contract": 1,
+    "unsupported": ["meteorological", "airframeId"]
+}
+```
+
+### cancel-emergency
+
+Sent by the aircraft on each connection when the pilot ends [emergency mode](#emergency-mode).
+
+```json
+{
+    "type": "cancel-emergency"
+}
+```
+
+### disconnect
+
+Sent by the aircraft when it ends a connection. All contracts on the connection are cancelled.
+
+| Reason | Meaning                                                  |
+|--------|----------------------------------------------------------|
+| `1`    | The aircraft has no free connection.                     |
+| `2`    | The pilot ended all ADS-C connections.                   |
+| `8`    | Reply to a `cancel-all`.                                 |
+
+```json
+{
+    "type": "disconnect",
+    "reason": 2
+}
+```
+
+## Emergency mode
+
+The pilot can put ADS-C into emergency mode, for example when declaring an emergency. Emergency mode affects every
+connection:
+
+1. Each connection's periodic contract is replaced by a **default emergency contract** with contract number 255. It
+   keeps the interval of the replaced periodic contract, or uses 64 seconds if there was none. It includes the flight
+   ID and earth reference groups in every fifth report, starting with the first.
+2. The first emergency report, with `trigger` set to `emergency`, is sent straight away.
+3. Event contracts are not affected.
+
+While a connection is in emergency mode, a `periodic` request without `emergency: true`, or a `demand` request, is
+answered with a `nak` with reason `4`.
+
+Emergency mode ends in one of two ways:
+
+- **The pilot ends it.** The aircraft sends a [`cancel-emergency`](#cancel-emergency-1) on each connection.
+- **The unit ends it,** with a [`cancel-emergency`](#cancel-emergency) request on its connection. The aircraft replies
+  with an `ack`.
+
+Either way, the connection returns to a normal periodic contract with the same interval and groups as before the
+emergency, and the next report is sent as a normal periodic report.
+
+The pilot can also end every ADS-C connection at once. The aircraft then sends a [`disconnect`](#disconnect) with
+reason `2` on each connection.

@@ -1,0 +1,64 @@
+---
+title: Overview
+---
+
+Every FSDLP message is an ACARS message, sent in the [envelope](/spec/transport#envelope) defined in Transport. The
+envelope's `label` identifies the message type and determines the shape of its `data`. This section defines `data`
+for each label.
+
+## Labels
+
+Uplink labels are sent by the provider client to the airborne client. Downlink labels are sent by the airborne client to the provider client. `H1` is sent in both directions. The feature column gives the [feature](/spec/discovery#features) each label belongs to, which decides the provider client it is sent to.
+
+| Label | Message                         | Direction | Feature     | Specified in                                        |
+|-------|---------------------------------|-----------|-------------|-----------------------------------------------------|
+| `AA`  | ATCComm Uplink                  | Uplink    | `atc`       | [ATC Comms](/spec/acars/atc#aa-atccomm-uplink)       |
+| `BA`  | ATCComm Downlink                | Downlink  | `atc`       | [ATC Comms](/spec/acars/atc#ba-atccomm-downlink)     |
+| `A1`  | Deliver Oceanic Clearance       | Uplink    | `atc`       | [OCL](/spec/acars/ocl#a1-deliver-oceanic-clearance) |
+| `B1`  | Request Oceanic Clearance       | Downlink  | `atc`       | [OCL](/spec/acars/ocl#b1-request-oceanic-clearance) |
+| `B2`  | Oceanic Clearance Readback      | Downlink  | `atc`       | [OCL](/spec/acars/ocl#b2-oceanic-clearance-readback) |
+| `A3`  | Deliver Departure Clearance     | Uplink    | `atc`       | [DCL](/spec/acars/dcl#a3-deliver-departure-clearance) |
+| `A4`  | Flight System Message           | Uplink    | `atc`       | [FSM](/spec/acars/fsm#a4-flight-system-message)     |
+| `B3`  | Request Departure Clearance     | Downlink  | `atc`       | [DCL](/spec/acars/dcl#b3-request-departure-clearance) |
+| `B4`  | Departure Clearance Readback    | Downlink  | `atc`       | [DCL](/spec/acars/dcl#b4-departure-clearance-readback) |
+| `A6`  | Request ADS Reports             | Uplink    | `atc`       | [ADS-C](/spec/acars/ads#a6-request-ads-reports) |
+| `B6`  | Provide ADS Report              | Downlink  | `atc`       | [ADS-C](/spec/acars/ads#b6-provide-ads-report) |
+| `A9`  | Deliver ATIS                    | Uplink    | `atc`       | [ATIS](/spec/acars/atis#a9-deliver-atis)             |
+| `B9`  | Request ATIS                    | Downlink  | `atc`       | [ATIS](/spec/acars/atis#b9-request-atis)             |
+| `A0`  | ATS Facilities Notification     | Uplink    | `atc`       | [AFN](/spec/acars/afn#a0-ats-facilities-notification) |
+| `B0`  | ATS Facilities Notification     | Downlink  | `atc`       | [AFN](/spec/acars/afn#b0-ats-facilities-notification) |
+| `H1`  | Free Text Terminal              | Both      | `company`   | [Free Text](/spec/acars/text#h1-free-text-terminal)  |
+| `QP`  | Out                             | Downlink  | `company`   | [OOOI](/spec/acars/oooi#qp-out) |
+| `QQ`  | Off                             | Downlink  | `company`   | [OOOI](/spec/acars/oooi#qq-off) |
+| `QR`  | On                              | Downlink  | `company`   | [OOOI](/spec/acars/oooi#qr-on) |
+| `QS`  | In                              | Downlink  | `company`   | [OOOI](/spec/acars/oooi#qs-in) |
+| `5U`  | Weather Request                 | Downlink  | `weather`   | [Weather](/spec/acars/weather#5u-weather-request)    |
+| `2U`  | Weather Report                  | Uplink    | `weather`   | [Weather](/spec/acars/weather#2u-weather-report)     |
+
+## Value encodings
+
+Every value of the same kind is encoded the same way in every message. Where a field can hold more than one kind of
+value, such as a position that may be a fix or a latitude and longitude, the value is a typed
+[CPDLC parameter](/spec/cpdlc/parameters) object, `{ "type", "value" }`, so that the receiver can tell which kind it
+is. Where a field always holds one kind of value, it holds the bare value in the same encoding as the parameter type.
+
+| Kind                     | Encoding                                                | Parameter type                                    | Example                  |
+|--------------------------|---------------------------------------------------------|---------------------------------------------------|--------------------------|
+| Flight level             | Integer, in hundreds of feet                            | [`alt-fl`](/spec/cpdlc/parameters#alt-fl)         | `350`                    |
+| Mach number              | Integer, in hundredths                                  | [`spd-mach`](/spec/cpdlc/parameters#spd-mach)     | `84`                     |
+| VHF frequency            | Integer, in kHz                                         | [`freq-vhf`](/spec/cpdlc/parameters#freq-vhf)     | `134500`                 |
+| Transponder code         | String of four octal digits                             | [`beacon`](/spec/cpdlc/parameters#beacon)         | `"0412"`                 |
+| Time of day, or duration | String, `hhmm`                                          | [`time`](/spec/cpdlc/parameters#time)             | `"1435"`                 |
+| Date and time            | String, ISO 8601 date and time in UTC                   |                                                   | `"2026-07-20T21:12:00Z"` |
+| Latitude and longitude   | Object of `lat` and `lon`, in decimal degrees (WGS-84)  | [`pos-latlon`](/spec/cpdlc/parameters#pos-latlon) | `{ "lat": 53, "lon": -15 }` |
+| Position of any kind     | Typed parameter object                                  | [`pos-*`](/spec/cpdlc/parameters#position)        | `{ "type": "pos-fix", "value": "LENDY" }` |
+
+`hhmm` is used for times that are planned or read to the pilot, such as the time over a waypoint or an approved
+departure time, and for durations. A full ISO 8601 date and time is used for moments that a system records, such as
+when a clearance was issued or when the aircraft pushed back, so that they stay unambiguous across midnight.
+
+:::note
+[ADS-C](/spec/acars/ads) does not use these encodings. It follows RTCA DO-258A with its own plain units, such as
+altitudes in feet and Mach as a decimal.
+:::
+

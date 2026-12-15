@@ -1,3 +1,154 @@
 ---
 title: Oceanic Clearance (OCL)
 ---
+
+An oceanic clearance is requested by the aircraft before it enters oceanic airspace. The exchange has three messages:
+the aircraft requests a clearance (B1), the ground sends the clearance (A1), and the aircraft reads it back (B2).
+
+If the ground cannot answer the request with a clearance, it replies with a [Flight System Message](/spec/acars/fsm)
+instead. The ground also answers the readback with an FSM, confirming or rejecting it.
+
+## Addressing
+
+An oceanic clearance does not need an [AFN logon](/spec/acars/afn). The pilot enters the
+[logon code](/spec/transport#logon-codes) of the oceanic centre, as on an avionics OCL page.
+
+| Message | `from` / `to`                                                                   |
+|---------|---------------------------------------------------------------------------------|
+| `B1`    | To the `atc` address of the oceanic centre entered by the pilot.                |
+| `A1`    | From the `atc` address of the unit that issued the clearance.                   |
+| `B2`    | To the `from` address of the `A1` being read back.                              |
+
+The `A1` is a [reply](/spec/transport#replies) to the `B1`, and the `B2` is a reply to the `A1`. Each carries the `id`
+of the message it answers in `inReplyTo`. So does an FSM answering the `B1` or the `B2`.
+
+If no unit with the logon code is online, the provider client shall reply to the `B1` with an FSM from that code, with
+`status` set to `REJECTED` and `supplemental2` set to `REVERT TO VOICE PROCEDURES`.
+
+## B1: Request Oceanic Clearance
+
+The oceanic clearance request (RCL). ARINC 623-3 (Appendix C) defines it with the fields below, and also the flight
+identification and the avionics indicator, which FSDLP leaves out as in the
+[departure clearance request](/spec/acars/dcl#b3-request-departure-clearance).
+
+| Key                 | Required | Description                                                                      |
+|---------------------|----------|----------------------------------------------------------------------------------|
+| `entryPoint`        | Yes      | Requested oceanic entry point, as a [position](/spec/acars#value-encodings).     |
+| `entryTime`         | Yes      | Estimated time at the entry point (`hhmm`).                                      |
+| `mach`              | Yes      | Requested Mach number, in hundredths, e.g. `84` for M0.84.                       |
+| `flightLevel`       | Yes      | Requested flight level, e.g. `350`.                                              |
+| `remark`            | No       | Free text up to 120 characters, e.g. `ABLE F370`.                                |
+
+```json
+{
+    "entryPoint": { "type": "pos-latlon", "value": { "lat": 55, "lon": -10 } },
+    "entryTime": "1234",
+    "mach": 84,
+    "flightLevel": 350,
+    "remark": "ABLE F370"
+}
+```
+
+## A1: Deliver Oceanic Clearance
+
+The oceanic clearance uplink (CLX). ARINC 623-3 defines it with the fields below, and also the flight identification and
+the ATC centre. FSDLP leaves these out because they are in the envelope's `aircraft` and `from` fields.
+
+| Key                  | Required | Description                                                              |
+|----------------------|----------|--------------------------------------------------------------------------|
+| `issued`             | Yes      | Date and time the clearance was issued, as an ISO 8601 date and time in UTC. |
+| `clearanceNumber`    | Yes      | Clearance number, from 1 to 999.                                         |
+| `destinationAirport` | Yes      | Cleared destination airport.                                             |
+| `entryPoint`         | Yes      | Cleared oceanic entry point, as a [position](/spec/acars#value-encodings). |
+| `route`              | Yes      | A North Atlantic track (`NAT FOXTROT`) or `RANDOM ROUTE`.                |
+| `routeDetail`        | Yes      | The points of the route, in order, as an array of [positions](/spec/acars#value-encodings). |
+| `entryTime`          | Yes      | Cleared time at the entry point (`hhmm`).                                |
+| `flightLevel`        | Yes      | Cleared flight level from the entry point, e.g. `370`.                   |
+| `mach`               | Yes      | Cleared Mach number from the entry point, in hundredths, e.g. `80`.      |
+| `atcInfo`            | No       | Array of phrases, one per item, listed [below](#additional-atc-information). |
+| `reclearance`        | No       | Reclearance number, 1 to 7.                                              |
+| `freeText`           | No       | Up to 80 characters.                                                     |
+
+```json
+{
+    "issued": "2026-03-31T12:54:00Z",
+    "clearanceNumber": 103,
+    "destinationAirport": "KIAD",
+    "entryPoint": { "type": "pos-latlon", "value": { "lat": 53, "lon": -15 } },
+    "route": "NAT FOXTROT",
+    "routeDetail": [
+        { "type": "pos-latlon", "value": { "lat": 53, "lon": -15 } },
+        { "type": "pos-latlon", "value": { "lat": 53, "lon": -20 } },
+        { "type": "pos-latlon", "value": { "lat": 52, "lon": -30 } },
+        { "type": "pos-latlon", "value": { "lat": 51, "lon": -40 } },
+        { "type": "pos-latlon", "value": { "lat": 50, "lon": -50 } },
+        { "type": "pos-navaid", "value": "YQX" }
+    ],
+    "entryTime": "1335",
+    "flightLevel": 370,
+    "mach": 80,
+    "atcInfo": ["LEVEL CHANGE NOT BEFORE 1426 AT 53N015W"],
+    "reclearance": 1,
+    "freeText": "SHANWICK TEST CLEARANCE - CONFIRM ON VOICE"
+}
+```
+
+ARINC 623 writes the route detail as text, where `53/15` is shorthand for 53°N 015°W. FSDLP gives each point as a
+typed position instead: latitude and longitude points as `pos-latlon`, and named points such as `YQX` as `pos-fix` or
+`pos-navaid`.
+
+### Additional ATC information
+
+The controller may combine any of these phrases. Each phrase is one item of the `atcInfo` array:
+
+- `LEVEL CHANGE` and/or `MACH CHANGE`, with `NOT BEFORE hhmm AT pos` and/or `NOT LATER THAN hhmm AT pos`
+- `REQUEST LEVEL CHANGE EN-ROUTE pos`
+- `LEAVE LEVEL AT pos|time`
+- `BE LEVEL AT pos|time`
+- `ROUTE CHANGE AT pos`, or `ROUTE CHANGE AT MULTIPLE ROUTE POINTS`
+- `ENTRY POINT CHANGE`
+- `TIME INTERVAL REQUIRED callsign + mm`
+- `CLEARANCE LIMIT`
+- `UNABLE TO APPROVE REQUEST`
+
+### Reclearance
+
+An oceanic clearance may be sent again to revise a clearance that the pilot has already received and read back. ARINC 623
+gives the oceanic clearance a separate reclearance field, and FSDLP gives the
+[departure clearance](/spec/acars/dcl#reclearance) the same field. The ground increments the number with each reclearance, from 1 to 7. It is absent from the first clearance.
+
+## B2: Oceanic Clearance Readback
+
+The readback (CLA) is sent when the pilot accepts the clearance. It echoes the
+[oceanic clearance](#a1-deliver-oceanic-clearance) exactly as it was received. The airborne client need not check its
+fields.
+
+The ground confirms a readback that matches the clearance with a [Flight System Message](/spec/acars/fsm) with
+`status` set to `RECEIVED` and `supplemental1` set to `CLEARANCE CONFIRMED`. If the readback does not match, it replies
+with `status` set to `REJECTED` and `supplemental2` set to `REVERT TO VOICE PROCEDURES`.
+
+```json
+{
+    "issued": "2026-03-31T12:54:00Z",
+    "clearanceNumber": 103,
+    "destinationAirport": "KIAD",
+    "entryPoint": { "type": "pos-latlon", "value": { "lat": 53, "lon": -15 } },
+    "route": "NAT FOXTROT",
+    "routeDetail": [
+        { "type": "pos-latlon", "value": { "lat": 53, "lon": -15 } },
+        { "type": "pos-latlon", "value": { "lat": 53, "lon": -20 } },
+        { "type": "pos-latlon", "value": { "lat": 52, "lon": -30 } },
+        { "type": "pos-latlon", "value": { "lat": 51, "lon": -40 } },
+        { "type": "pos-latlon", "value": { "lat": 50, "lon": -50 } },
+        { "type": "pos-navaid", "value": "YQX" }
+    ],
+    "entryTime": "1335",
+    "flightLevel": 370,
+    "mach": 80,
+    "atcInfo": ["LEVEL CHANGE NOT BEFORE 1426 AT 53N015W"],
+    "reclearance": 1,
+    "freeText": "SHANWICK TEST CLEARANCE - CONFIRM ON VOICE"
+}
+```
+
+The readback is a full copy, as in ARINC 623, so that the ground can check what the aircraft actually received.

@@ -2,44 +2,157 @@
 title: Departure Clearance (DCL)
 ---
 
+A departure clearance is requested by the aircraft before it leaves the gate. The exchange has three messages: the
+aircraft requests a clearance (B3), the ground sends the clearance (A3), and the aircraft reads it back (B4).
 
-## Departure Clearance Request (RCD)
+If the ground cannot answer the request with a clearance, it replies with a
+[Flight System Message](/spec/acars/fsm) instead. The ground also answers the readback with an FSM, confirming or
+rejecting it.
+
+## Addressing
+
+A departure clearance does not need an [AFN logon](/spec/acars/afn).
+
+| Message | `from` / `to`                                                                                  |
+|---------|------------------------------------------------------------------------------------------------|
+| `B3`    | To the [`airport` address](/spec/transport#the-airport-address) of `departureAirport`.         |
+| `A3`    | From the `atc` address of the unit that issued the clearance.                                  |
+| `B4`    | To the `from` address of the `A3` being read back.                                             |
+
+The `id` of the `B3`'s `to` address shall be the same as its `departureAirport`.
+
+The `A3` is a [reply](/spec/transport#replies) to the `B3`, and the `B4` is a reply to the `A3`. Each carries the `id`
+of the message it answers in `inReplyTo`. So does an FSM answering the `B3` or the `B4`.
+
+If no unit handles departure clearances for the airport, the provider client shall reply to the `B3` with an FSM from
+the `airport` address, with `status` set to `REJECTED` and `supplemental2` set to `REVERT TO VOICE PROCEDURES`.
+
+The envelope of a request for KBWI, with `data` as shown [below](#b3-request-departure-clearance):
+
+```json collapse={3-5}
+{
+    "label": "B3",
+    "id": 4,
+    "timestamp": "2026-12-15T21:05:00Z",
+    "aircraft": { "flight": "AWE121", "registration": "N674AW" },
+    "from": { "type": "aircraft" },
+    "to": { "type": "airport", "id": "KBWI" },
+    "data": {}
+}
+```
+
+## B3: Request Departure Clearance
+
+The departure clearance request (RCD). ARINC 623-3 (Appendix D) defines it with the fields below, and also the flight
+identification, which FSDLP leaves out because it is in the envelope's `aircraft` field, and the avionics indicator,
+which FSDLP leaves out because the airborne client lays out the clearance itself.
+
+| Key                  | Required | Description                                                                     |
+|----------------------|----------|---------------------------------------------------------------------------------|
+| `departureAirport`   | Yes      | ICAO code of the departure airport.                                             |
+| `gate`               | Yes      | Gate or stand of the aircraft, as published in the AIP. Up to 5 characters.     |
+| `destinationAirport` | Yes      | ICAO code of the destination airport.                                           |
+| `atisId`             | Yes      | Letter of the current departure ATIS.                                           |
+| `aircraftType`       | Yes      | ICAO type designator (ICAO Doc 8643), or `ZZZZ` if the type has none.           |
+| `remark`             | No       | Free text up to 80 characters, e.g. `REQ 33L`.                                  |
 
 ```json
 {
-   
-    "avionicsIndicator": 80,
-    "flightIdent": "AWE121",
     "departureAirport": "KBWI",
     "gate": "C5",
     "destinationAirport": "KCLT",
     "atisId": "B",
     "aircraftType": "A321",
-    "remark": ""
-        
-    
+    "remark": "REQ 33L"
 }
 ```
 
-## Departure Clearance Uplink (CLD)
+## A3: Deliver Departure Clearance
+
+The departure clearance uplink (CLD). ARINC 623-3 defines it with the fields below, and also the flight
+identification, which FSDLP leaves out because it is in the envelope's `aircraft` field.
+
+| Key                  | Required | Description                                                                     |
+|----------------------|----------|---------------------------------------------------------------------------------|
+| `issued`             | Yes      | Date and time the clearance was issued, as an ISO 8601 date and time in UTC.    |
+| `departureAirport`   | Yes      | ICAO code of the departure airport.                                             |
+| `clearanceNumber`    | Yes      | Clearance number, from 1 to 999.                                                |
+| `destinationAirport` | Yes      | ICAO code of the cleared destination airport.                                   |
+| `runway`             | Yes      | Departure runway, e.g. `33L`.                                                   |
+| `sid`                | Yes      | Standard instrument departure, e.g. `TERPZ8`.                                   |
+| `beacon`             | Yes      | Transponder code, as a string of four octal digits, e.g. `"2247"`.              |
+| `adt`                | No       | Approved departure time. See [departure time](#departure-time).                 |
+| `mdi`                | No       | Minimum departure interval. See [departure time](#departure-time).              |
+| `ctot`               | No       | Calculated take-off time (`hhmm`). See [departure time](#departure-time).       |
+| `nextFrequency`      | No       | VHF frequency to contact next, in kHz, e.g. `134500` for 134.500 MHz.           |
+| `atisId`             | No       | Letter of the current departure ATIS.                                           |
+| `reclearance`        | No       | Reclearance number, 1 to 7. See [reclearance](#reclearance).                    |
+| `freeText`           | No       | Up to 80 characters.                                                            |
 
 ```json
 {
- 
-    "time": "2112",
-    "date": "260720",
+    "issued": "2026-07-20T21:12:00Z",
     "departureAirport": "KBWI",
     "clearanceNumber": 146,
-    "flightIdent": "AWE121",            
     "destinationAirport": "KCLT",
     "runway": "33L",
     "sid": "TERPZ8",
-    "beacon": 2247,
-    "adt": "2114", // One of adt or mdi, not both
-    "mdi": "",
-    "nextFrequency": "134.500",
-    "atisId": "B",            
-    "freeText": ""
-
+    "beacon": "2247",
+    "adt": "2114",
+    "nextFrequency": 134500,
+    "atisId": "B"
 }
 ```
+
+### Departure time
+
+A clearance may carry one departure time, given as an approved departure time (`adt`), a minimum departure interval
+(`mdi`) or a calculated take-off time (`ctot`). It shall not carry more than one.
+
+- `adt` is a time (`hhmm`) or a time window (`hhmm/hhmm`).
+- `mdi` is the minimum spacing between departures on the same route, as minutes and seconds (`mss`). For example,
+  `300` means 3 minutes 0 seconds. When the clearance carries an MDI, the pilot should check for MDI delays before
+  reading the clearance back.
+
+- `ctot` is the calculated take-off time of a slot (`hhmm`), as used in Europe.
+
+ARINC 623 discourages ADT in regions where the term is not commonly understood, such as Europe, and puts the time in
+the free text with its acronym instead, for example `CTOT 1435`. FSDLP gives the CTOT its own field, so that the
+airborne client does not have to read it from the free text.
+
+### Reclearance
+
+A departure clearance may be sent again to revise a clearance that the pilot has already received and read back.
+In ARINC 623 the free text of a revised clearance starts with `RECLEARANCE n`, where `n` counts the reclearances.
+FSDLP uses the `reclearance` field instead, as in the [oceanic clearance](/spec/acars/ocl#reclearance): the ground
+increments it with each reclearance, from 1 to 7, and it is absent from the first clearance.
+
+## B4: Departure Clearance Readback
+
+The readback (CDA) is sent when the pilot accepts the clearance. It echoes the
+[departure clearance](#a3-deliver-departure-clearance) exactly as it was received. The airborne client need not
+check its fields.
+
+If the pilot cannot comply with the clearance, alternatives are negotiated by voice.
+
+The ground confirms a readback that matches the clearance with a [Flight System Message](/spec/acars/fsm) with
+`status` set to `RECEIVED` and `supplemental1` set to `CLEARANCE CONFIRMED`. If the readback does not match, it replies
+with `status` set to `REJECTED` and `supplemental2` set to `REVERT TO VOICE PROCEDURES`.
+
+```json
+{
+    "issued": "2026-07-20T21:12:00Z",
+    "departureAirport": "KBWI",
+    "clearanceNumber": 146,
+    "destinationAirport": "KCLT",
+    "runway": "33L",
+    "sid": "TERPZ8",
+    "beacon": "2247",
+    "adt": "2114",
+    "nextFrequency": 134500,
+    "atisId": "B"
+}
+```
+
+The readback is a full copy, rather than a reference by `clearanceNumber`, so that the ground can check what the
+aircraft actually received.
