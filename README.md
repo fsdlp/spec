@@ -1,54 +1,57 @@
-# Starlight Starter Kit: Basics
+# Flight Simulation Data Link Protocol (FSDLP)
 
-[![Built with Starlight](https://astro.badg.es/v2/built-with-starlight/tiny.svg)](https://starlight.astro.build)
+**Read the specification at [fsdlp.github.io/spec](https://fsdlp.github.io/spec).**
 
-```
-npm create astro@latest -- --template starlight
-```
+FSDLP is an open protocol that connects data link avionics in a flight simulator aircraft to the software that delivers its messages. Two kinds of client run on the same machine:
 
-[![Open in StackBlitz](https://developer.stackblitz.com/img/open_in_stackblitz.svg)](https://stackblitz.com/github/withastro/starlight/tree/main/examples/basics)
-[![Open with CodeSandbox](https://assets.codesandbox.io/github/button-edit-lime.svg)](https://codesandbox.io/p/sandbox/github/withastro/starlight/tree/main/examples/basics)
-[![Deploy to Netlify](https://www.netlify.com/img/deploy/button.svg)](https://app.netlify.com/start/deploy?repository=https://github.com/withastro/starlight&create_from_path=examples/basics)
-[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fwithastro%2Fstarlight%2Ftree%2Fmain%2Fexamples%2Fbasics&project-name=my-starlight-docs&repository-name=my-starlight-docs)
+- **Airborne clients**: the avionics in a simulated aircraft (an FMS, a CPDLC page, an ACARS unit).
+- **Provider clients**: the pilot client of an online network such as VATSIM, or the client of a virtual airline.
 
-> 🧑‍🚀 **Seasoned astronaut?** Delete this file. Have fun!
+The aircraft finds the providers running on the machine, connects to each over a local WebSocket, and exchanges messages with them. FSDLP defines only this local interface. How a provider routes messages to ATC or to an airline backend is up to the network or airline. This means an aircraft that supports FSDLP works with any network or virtual airline that supports it, and the reverse is also true.
 
-## 🚀 Project Structure
+> [!NOTE]
+> FSDLP is a work in progress. The protocol may still change in ways that are not backwards compatible.
 
-Inside of your Astro + Starlight project, you'll see the following folders and files:
+## What it covers
 
-```
-.
-├── public/
-├── src/
-│   ├── assets/
-│   ├── content/
-│   │   ├── docs/
-│   └── content.config.ts
-├── astro.config.mjs
-├── package.json
-└── tsconfig.json
-```
+Every message is an ACARS message identified by its label. The formats follow the real-world ARINC specifications (ARINC 620, 622 and 623, RTCA DO-258A), adapted to JSON:
 
-Starlight looks for `.md` or `.mdx` files in the `src/content/docs/` directory. Each file is exposed as a route based on its file name.
+| Area | Labels |
+| :-- | :-- |
+| AFN logon | B0 / A0 |
+| CPDLC, carried as ATC Comms as in FANS 1/A | AA / BA |
+| Departure clearance (DCL) | B3, A3, B4 |
+| Oceanic clearance (OCL) | B1, A1, B2 |
+| ATIS | B9 / A9 |
+| Flight System Message | A4 |
+| ADS-C | A6 / B6 |
+| Free text to and from the company | H1 |
+| OOOI reports | QP, QQ, QR, QS |
+| Weather (METAR and TAF) | 5U / 2U |
 
-Images can be added to `src/assets/` and embedded in Markdown with a relative link.
+Messages are grouped into features (`atc`, `company` and `weather`), so an aircraft can use different providers for each. For example, a network can serve ATC and weather while a virtual airline's own client handles company messages.
 
-Static assets, like favicons, can be placed in the `public/` directory.
+## Where to start
 
-## 🧞 Commands
+- **Aircraft developers**: [the guide for airborne clients](https://fsdlp.github.io/spec/guides/aircraft/)
+- **Virtual airlines**: [the guide for virtual airlines](https://fsdlp.github.io/spec/guides/airlines/)
+- **Networks**: [the guide for networks](https://fsdlp.github.io/spec/guides/networks/)
+- **The protocol itself**: [Discovery](https://fsdlp.github.io/spec/discovery/), [Transport](https://fsdlp.github.io/spec/transport/) and the [ACARS message overview](https://fsdlp.github.io/spec/acars/)
 
-All commands are run from the root of the project, from a terminal:
+## Contributing
 
-| Command                   | Action                                           |
-| :------------------------ | :----------------------------------------------- |
-| `npm install`             | Installs dependencies                            |
-| `npm run dev`             | Starts local dev server at `localhost:4321`      |
-| `npm run build`           | Build your production site to `./dist/`          |
-| `npm run preview`         | Preview your build locally, before deploying     |
-| `npm run astro ...`       | Run CLI commands like `astro add`, `astro check` |
-| `npm run astro -- --help` | Get help using the Astro CLI                     |
+Comments and proposals are welcome. Open an issue for questions about the protocol, or a pull request for corrections to the text. Open design questions are marked **Request for Comments** in the spec, and those are the places where feedback is most useful.
 
-## 👀 Want to learn more?
+### Working on the site
 
-Check out [Starlight’s docs](https://starlight.astro.build/), read [the Astro documentation](https://docs.astro.build), or jump into the [Astro Discord server](https://astro.build/chat).
+The site is built with [Astro](https://astro.build) and [Starlight](https://starlight.astro.build). The pages are Markdown and MDX files in `src/content/docs/`. The sidebar is defined in `astro.config.mjs`, so a new page must also be added there.
+
+| Command | Action |
+| :-- | :-- |
+| `npm install` | Install dependencies |
+| `npm run dev` | Start a local server at `localhost:4321/spec/` |
+| `npm run build` | Type-check, build the site to `./dist/` and check every internal link |
+| `npm run preview` | Preview the built site |
+| `npm run lint` | Check formatting and code with Biome |
+
+Run `npm run build` before opening a pull request: it fails on broken internal links, including links to headings. Pushes to `main` are deployed to GitHub Pages automatically.
