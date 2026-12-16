@@ -71,7 +71,7 @@ Periodic and demand contracts can ask for these extra groups:
 | Meteorological    | `meteorological`            | Wind speed, wind direction and temperature.                                 |
 | Predicted route   | `predictedRoute`            | The next and next-plus-one waypoints.                                       |
 | Intent            | `intent`                    | Where the aircraft expects to be over the coming minutes.                   |
-| Airframe ID       | `airframeId`                | The aircraft's 24-bit ICAO address.                                         |
+| Airframe ID       | `airframeId`                | The aircraft's 24-bit address (see [airframe ID](#airframe-id)).            |
 
 In a request, each group has a **modulus**: the group is included in every *n*th report. A modulus of 1 includes it in
 every report. In a periodic request that changes an existing contract, a modulus of 0 removes the group.
@@ -79,6 +79,13 @@ every report. In a periodic request that changes an existing contract, a modulus
 An aircraft that cannot supply a group at all, for example because the simulator has no temperature data, shall say
 so with a [`non-compliance`](#non-compliance) and send the reports without it. A value that is only unavailable for the
 moment is left out of the report.
+
+### Airframe ID
+
+The airframe ID an aircraft reports is the `airframeId` in the latest
+[identification](/spec/discovery#schema) of the provider client it chose for `atc`, if that identification has one.
+The network assigns it to the pilot, so it takes priority over any 24-bit address the aircraft has of its own. If the
+provider client gives none, the aircraft reports its own address. An aircraft with neither cannot supply the group.
 
 ## A6: Request ADS Reports
 
@@ -225,7 +232,7 @@ the connection.
 | `meteorological` | No       | `windSpeed`, `windDirection`, `temperature`.                                                        |
 | `predictedRoute` | No       | `next`, with `position`, `altitude` and `eta`, and `nextPlusOne`, with `position` and `altitude`.   |
 | `intent`         | No       | `points`: up to 10 points where a change in altitude, track or speed is expected, each with `distance` and `track` from the previous point (or the aircraft), `altitude` and `eta`. `projected`: the `position`, `altitude` and `eta` where the aircraft expects to be at the end of the projection time. |
-| `airframeId`     | No       | The 24-bit ICAO address, as six hexadecimal digits.                                                 |
+| `airframeId`     | No       | The 24-bit address, as six hexadecimal digits (see [airframe ID](#airframe-id)).                    |
 
 Vertical rates are inertial. If the aircraft is flying an offset, the predicted route and intent describe the offset
 path.

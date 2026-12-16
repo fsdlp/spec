@@ -72,7 +72,7 @@ public/, src/assets/        Logo, wordmarks, banner SVGs
 ### Discovery (`discovery.mdx`)
 
 - Provider clients bind `127.0.0.1` on a port in **60860–60867** (eight slots).
-- An airborne client scans those ports with `GET /`. The reply is `{ "protocol": "fsdlp", "version": 1, "provider": { "name", "type": "network"|"other", "features": [] } }`.
+- An airborne client scans those ports with `GET /`. The reply is `{ "protocol": "fsdlp", "version": 1, "provider": { "name", "type": "network"|"other", "features": [], "airframeId"? } }`. The optional `airframeId` (six hex digits, unique on the network, e.g. the pilot's member ID in hex) is the airframe ID the aircraft reports in ADS-C, taken from its `atc` provider client and taking priority over the aircraft's own address.
 - **Features** are label groups: `atc` (AFN, ATC Comms, DCL, OCL, FSM, ATIS, ADS-C), `company` (free text, OOOI) and `weather` (5U/2U). The ACARS overview gives each label's feature.
 - **Priority per feature:** for `atc` and `weather` a `network` provider wins; for `company` an `other` provider wins (a virtual airline's own client beats a network relaying for it). Ties go to the lowest port.
 - A network provider may relay `company` messages to virtual airlines (for example by webhook). How is out of scope.
