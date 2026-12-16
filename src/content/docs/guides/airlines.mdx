@@ -57,8 +57,8 @@ is outside the specification, so check the network's own documentation.
 
 ## Identifying the flight
 
-Every message carries the aircraft's flight identification and registration in the envelope's `aircraft` field. Use it
-to match messages to your bookings or flight plans.
+Every message carries the aircraft's flight identification in the envelope's `aircraft` field. Use it to match
+messages to your bookings or flight plans.
 
 The `company` address has no airline in it: the provider client that receives company messages decides which airline
 they belong to. This is how two virtual airlines flying as the same real airline both get only their own pilots'

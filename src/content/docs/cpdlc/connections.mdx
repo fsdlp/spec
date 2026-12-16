@@ -121,7 +121,7 @@ A connection request message shall have a type of `CR1` and shall include `UM163
     "label": "AA",
     "id": 1,
     "timestamp": "2026-12-15T12:40:00Z",
-    "aircraft": { "flight": "AWE121", "registration": "N674AW" },
+    "aircraft": { "flight": "AWE121" },
     "from": { "type": "atc", "id": "EDYY" },
     "to": { "type": "aircraft" },
     "data": {
@@ -146,7 +146,7 @@ A connection confirmation message shall have a type of `CC1` and shall not have 
     "label": "BA",
     "id": 1,
     "timestamp": "2026-12-15T12:40:00Z",
-    "aircraft": { "flight": "AWE121", "registration": "N674AW" },
+    "aircraft": { "flight": "AWE121" },
     "from": { "type": "aircraft" },
     "to": { "type": "atc", "id": "EDYY" },
     "inReplyTo": 1,
@@ -170,7 +170,7 @@ A connection rejection message shall have a type of `DR1` and may optionally inc
     "label": "BA",
     "id": 1,
     "timestamp": "2026-12-15T12:40:00Z",
-    "aircraft": { "flight": "AWE121", "registration": "N674AW" },
+    "aircraft": { "flight": "AWE121" },
     "from": { "type": "aircraft" },
     "to": { "type": "atc", "id": "EPWW" },
     "inReplyTo": 1,
@@ -238,7 +238,7 @@ A termination request message shall have a type of `UP` (standard uplink message
     "label": "AA",
     "id": 1,
     "timestamp": "2026-12-15T12:40:00Z",
-    "aircraft": { "flight": "AWE121", "registration": "N674AW" },
+    "aircraft": { "flight": "AWE121" },
     "from": { "type": "atc", "id": "EDYY" },
     "to": { "type": "aircraft" },
     "data": {
@@ -269,7 +269,7 @@ A termination confirmation message shall have a type of `DR1` and shall not have
     "label": "BA",
     "id": 1,
     "timestamp": "2026-12-15T12:40:00Z",
-    "aircraft": { "flight": "AWE121", "registration": "N674AW" },
+    "aircraft": { "flight": "AWE121" },
     "from": { "type": "aircraft" },
     "to": { "type": "atc", "id": "EDYY" },
     "inReplyTo": 1,
@@ -296,7 +296,7 @@ A termination rejection message shall have a type of `DN` (standard downlink mes
     "label": "BA",
     "id": 1,
     "timestamp": "2026-12-15T12:40:00Z",
-    "aircraft": { "flight": "AWE121", "registration": "N674AW" },
+    "aircraft": { "flight": "AWE121" },
     "from": { "type": "aircraft" },
     "to": { "type": "atc", "id": "EDYY" },
     "inReplyTo": 1,
@@ -321,7 +321,7 @@ the aircraft's [logon](/spec/acars/afn#ending-a-logon) with the units involved.
 The aircraft shall send a disconnect to every unit it has a connection with, the CDA and the NDA alike, when:
 
 - the pilot logs off from ATC data link, for example by selecting ATC COMM OFF; or
-- the aircraft's flight identification or registration changes. The disconnects are sent with the old values in the
+- the aircraft's flight identification changes. The disconnects are sent with the old flight identification in the
   envelope's `aircraft` field.
 
 A disconnect from the aircraft is a `DR1` with `DM62 — ERROR [error information]` as its sole message element, with
@@ -332,7 +332,7 @@ the [error code](/spec/cpdlc/parameters#error) `7`, commanded termination. It an
     "label": "BA",
     "id": 44,
     "timestamp": "2026-12-15T13:10:00Z",
-    "aircraft": { "flight": "AWE121", "registration": "N674AW" },
+    "aircraft": { "flight": "AWE121" },
     "from": { "type": "aircraft" },
     "to": { "type": "atc", "id": "EDYY" },
     "data": {
@@ -363,7 +363,7 @@ The aircraft does not reply to a disconnect from a unit.
     "label": "AA",
     "id": 90,
     "timestamp": "2026-12-15T13:20:00Z",
-    "aircraft": { "flight": "AWE121", "registration": "N674AW" },
+    "aircraft": { "flight": "AWE121" },
     "from": { "type": "atc", "id": "EDYY" },
     "to": { "type": "aircraft" },
     "data": {

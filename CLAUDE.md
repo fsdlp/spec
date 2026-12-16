@@ -81,7 +81,7 @@ public/, src/assets/        Logo, wordmarks, banner SVGs
 ### Transport and envelope (`transport.mdx`)
 
 - One WebSocket on `/` with `Sec-WebSocket-Protocol: fsdlp`. One JSON text frame per message: an envelope (has `label`) or a control message (has `control`). Control messages: `{ "control": "features", "features": [...] }`, sent by the aircraft as the first frame and again whenever its choice changes; the provider sends nothing before it and only uplinks for listed features; the aircraft ignores uplinks of other features.
-- Envelope: `{ "label", "id", "timestamp", "aircraft": { "flight", "registration" }, "from", "to", "inReplyTo"?, "data" }`.
+- Envelope: `{ "label", "id", "timestamp", "aircraft": { "flight" }, "from", "to", "inReplyTo"?, "data" }`.
   - `id`: sender's message number on the connection, for logs and replies. `inReplyTo`: the `id` of the other side's message being answered; set on every reply (DCL/OCL/ATIS/FSM/weather replies, FN_AK/FN_RESP/FN_COMP, CPDLC messages with an `mrn` and CC1/DR1, ADS-C ack/nak/non-compliance and the disconnect answering cancel-all), placed after `to` in examples. CPDLC `min`/`mrn` and ADS-C contract numbers stay alongside it. `timestamp`: ISO 8601 UTC.
   - `aircraft`, `from` and `to` are present in every message, so that each message can be traced on its own in a log.
 - Addresses: `{ "type": "aircraft" }`, `{ "type": "atc", "id": "<logon code>" }`, `{ "type": "airport", "id": "<ICAO>" }`, `{ "type": "company" }`. The address type must match the label's feature: `atc` labels use `atc` or `airport` as each page defines; `weather` labels use the `company` address. The provider resolves an `airport` address to whichever station (if any) serves it, including top-down cover.
@@ -96,7 +96,7 @@ public/, src/assets/        Logo, wordmarks, banner SVGs
 - `FN_AK` (A0): `reason` (ARINC codes 0–5) and optionally `applications [{name, reason}]`. Its `from` may differ from the code the pilot entered (a general code such as `KUSA` answered by the actual station); it is matched to the FN_CON by `inReplyTo`. ARINC 622's requested-facility field is dropped.
 - Contact advisory: `FN_CAD {nextUnit, active}` → `FN_RESP {reason}` → `FN_CON`/`FN_AK` with the next unit → `FN_COMP {nextUnit, reason}`.
 - Logon forwarding between ATSUs (`UM160` and then a `CR1` from the next unit) stays network-side.
-- 5-minute avionics timer. An unknown logon code gets `FN_AK` reason 5. No AFN logoff message (DO-258A). A logon ends when: the WebSocket closes (all); the pilot logs off or the flight ID/registration changes (all; aircraft sends CPDLC DR1 with DM62 `COMMANDED TERMINATION` text and ADS-C disconnect reason 2 on each connection); the unit goes offline (that unit; provider sends an uplink DR1 and an ADS-C cancel-all on its behalf). END SERVICE and a new logon elsewhere don't end logons; a new logon clears the stored NDA.
+- 5-minute avionics timer. An unknown logon code gets `FN_AK` reason 5. No AFN logoff message (DO-258A). A logon ends when: the WebSocket closes (all); the pilot logs off or the flight ID changes (all; aircraft sends CPDLC DR1 with DM62 `COMMANDED TERMINATION` text and ADS-C disconnect reason 2 on each connection); the unit goes offline (that unit; provider sends an uplink DR1 and an ADS-C cancel-all on its behalf). END SERVICE and a new logon elsewhere don't end logons; a new logon clears the stored NDA.
 
 ### ATC Comms / CPDLC (`acars/atc.mdx`, `cpdlc/`)
 

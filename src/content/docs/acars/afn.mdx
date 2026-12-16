@@ -139,7 +139,7 @@ AFN has no logoff message. A logon with a unit ends when one of these happens:
 |---------------------------------------------------------------|-----------------|----------------------------------------------------------------------------------------------|
 | The WebSocket connection closes                               | All             | None. Both sides treat every connection as ended.                                            |
 | The pilot logs off from ATC data link                         | All             | The aircraft sends a CPDLC [disconnect](/spec/cpdlc/connections#pilot-logoff) and an ADS-C [`disconnect`](/spec/acars/ads#disconnect) with reason `2` on each connection. |
-| The aircraft's flight identification or registration changes  | All             | As when the pilot logs off.                                                                  |
+| The aircraft's flight identification changes                  | All             | As when the pilot logs off.                                                                  |
 | The unit goes offline                                         | That unit's     | The provider client sends, from the unit, a CPDLC [disconnect](/spec/cpdlc/connections#unit-offline) and an ADS-C [`cancel-all`](/spec/acars/ads#cancel-all) on each connection the unit has. |
 
 A logon does not end when the unit ends its CPDLC connection with `UM161 END SERVICE`. The unit keeps any ADS-C
@@ -183,7 +183,7 @@ The flight identification, which must match field 7 of the flight plan, is in th
     "label": "B0",
     "id": 1,
     "timestamp": "2026-12-15T12:40:00Z",
-    "aircraft": { "flight": "DAL104", "registration": "N678DL" },
+    "aircraft": { "flight": "DAL104" },
     "from": { "type": "aircraft" },
     "to": { "type": "atc", "id": "KUSA" },
     "data": {
@@ -270,7 +270,7 @@ because `inReplyTo` identifies the `FN_CON`, and with it the code.
     "label": "A0",
     "id": 1,
     "timestamp": "2026-12-15T12:40:02Z",
-    "aircraft": { "flight": "DAL104", "registration": "N678DL" },
+    "aircraft": { "flight": "DAL104" },
     "from": { "type": "atc", "id": "KZMA" },
     "to": { "type": "aircraft" },
     "inReplyTo": 1,

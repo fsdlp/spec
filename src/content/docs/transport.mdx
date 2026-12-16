@@ -80,7 +80,7 @@ Every message, in both directions, is wrapped in the same envelope:
     "label": "BA",
     "id": 1042,
     "timestamp": "2026-12-15T12:40:00Z",
-    "aircraft": { "flight": "AWE121", "registration": "N674AW" },
+    "aircraft": { "flight": "AWE121" },
     "from": { "type": "aircraft" },
     "to": { "type": "atc", "id": "KZLA" },
     "inReplyTo": 87,
@@ -95,8 +95,7 @@ Every message, in both directions, is wrapped in the same envelope:
 3. `timestamp` is the time the message was sent, in UTC, as an
    [ISO 8601](https://www.iso.org/iso-8601-date-and-time-format.html) date and time.
 4. `aircraft` identifies the aircraft the message was sent by or to. It contains the `flight` identification as filed
-   in the flight plan, and the aircraft's `registration`. It is present in every message, so that a message can be
-   traced on its own in a log.
+   in the flight plan. It is present in every message, so that a message can be traced on its own in a log.
 5. `from` and `to` are the [addresses](#addresses) of the sender and the recipient. Both are present in every message.
 6. `inReplyTo` is the `id` of the message this message answers. It is present only in [replies](#replies).
 7. `data` is the content of the message, as defined for its label.
