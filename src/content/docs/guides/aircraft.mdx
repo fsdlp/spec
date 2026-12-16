@@ -21,8 +21,8 @@ layer.
 You don't need everything at once. A useful order is:
 
 1. **Discovery and transport.** Without these, nothing else works.
-2. **Company messages:** [OOOI](/spec/acars/oooi), [free text](/spec/acars/text) and [weather](/spec/acars/weather).
-   These are simple, one message each way, and let you test your message layer.
+2. **Company messages:** [OOOI](/spec/acars/oooi), [ETA](/spec/acars/eta), [free text](/spec/acars/text) and
+   [weather](/spec/acars/weather). These are simple, one message each way, and let you test your message layer.
 3. **Clearances and ATIS:** [DCL](/spec/acars/dcl), [OCL](/spec/acars/ocl), [ATIS](/spec/acars/atis) and the
    [Flight System Message](/spec/acars/fsm). These need no logon.
 4. **Logon and CPDLC:** [AFN](/spec/acars/afn), [ATC Comms](/spec/acars/atc) and
@@ -75,7 +75,9 @@ confirm it, or to tell the pilot to revert to voice. Show it to the pilot, match
 
 The flow is:
 
-1. The pilot enters a logon code. You send an `FN_CON` and start a 5-minute timer.
+1. The pilot enters a logon code. You send an `FN_CON` and start a 5-minute timer. You don't need to check first
+   whether the unit is online: if nobody uses the code, the provider client replies straight away with an `FN_AK`
+   with reason `5`.
 2. The unit replies with an `FN_AK`. Its `from` may differ from the code the pilot entered: use the `from` from now on.
 3. The unit sends a connection request (`CR1`). You accept it if you have no current data authority (CDA), or if it
    comes from the next data authority (NDA). See [initiating connections](/spec/cpdlc/connections#initiating-connections).
@@ -107,6 +109,8 @@ Answer every request within 5 seconds.
 
 - **OOOI** reports are sent once each, automatically. Choose triggers that suit your aircraft: doors and parking brake
   for Out and In, weight on wheels for Off and On.
+- **ETA** reports may be sent whenever the crew asks, or automatically when the estimate changes. Send one with the
+  new destination after a diversion.
 - **Free text** goes both ways, up to 220 characters.
 - **Weather** requests can ask for several airports at once. Expect exactly one reply, without the reports that aren't
   available.

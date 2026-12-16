@@ -52,6 +52,7 @@ export default defineConfig({
                                 "acars/ads",
                                 "acars/text",
                                 "acars/oooi",
+                                "acars/eta",
                                 "acars/weather",
                             ],
                         },

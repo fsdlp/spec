@@ -1,0 +1,50 @@
+---
+title: ETA Report
+---
+
+The ETA report tells the airline when the aircraft expects to arrive at its destination. It is a downlink from the
+airborne client to the `company` address, and has no reply.
+
+The airborne client may send an ETA report when the crew asks for one, and may also send them automatically, for
+example after take-off and whenever the estimate changes by more than a few minutes. Unlike the
+[OOOI reports](/spec/acars/oooi), an ETA report may be sent any number of times during a flight. Each one replaces the
+one before.
+
+If the aircraft diverts, the airborne client should send an ETA report with the new destination. ARINC 620 also defines
+a separate label, `5Y`, for an ETA or diversion revised by the crew. FSDLP does not use it: `Q2` covers both.
+
+## Q2: ETA Report
+
+| Key                  | Required | Description                                                               |
+|----------------------|----------|---------------------------------------------------------------------------|
+| `destinationAirport` | Yes      | ICAO code of the destination airport.                                     |
+| `eta`                | Yes      | Estimated time of arrival at the destination, as `hhmm` in UTC.           |
+| `fuelOnBoard`        | No       | Fuel on board when the report is sent, as a whole number in `fuelUnit`.   |
+| `fuelUnit`           | If `fuelOnBoard` is present | `lb` for pounds or `kg` for kilograms.     |
+| `freeText`           | No       | Text added by the crew, up to 220 characters.                             |
+
+The flight identification is in the envelope's `aircraft` field.
+
+`eta` is a planned time, so it uses `hhmm` like other planned times (see
+[value encodings](/spec/acars#value-encodings)). It is the first time with those hours and minutes after the envelope's
+`timestamp`, so an arrival after midnight is not ambiguous.
+
+ARINC 620 gives the destination as a three-letter IATA code and has no ICAO-code version of `Q2`. FSDLP uses `Q2` with
+an ICAO code, as for every other airport field.
+
+```json collapse={3-5}
+{
+    "label": "Q2",
+    "id": 5,
+    "timestamp": "2026-12-15T13:24:00Z",
+    "aircraft": { "flight": "DAL104" },
+    "from": { "type": "aircraft" },
+    "to": { "type": "company" },
+    "data": {
+        "destinationAirport": "KBOS",
+        "eta": "1538",
+        "fuelOnBoard": 14900,
+        "fuelUnit": "lb"
+    }
+}
+```

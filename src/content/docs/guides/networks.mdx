@@ -35,6 +35,10 @@ Your controllers need [logon codes](/spec/transport#logon-codes): 1 to 8 charact
 your network while the station is online. Four characters are best, because many avionics only accept four. You can
 assign them, or let controllers choose them. Your pilot client maps codes to stations.
 
+Pilots need to know the codes. Real avionics have no list of stations to pick from: the pilot reads the code from a
+chart or a controller's instruction and types it in, so aircraft won't ask you which stations are online. Show the logon
+codes of online stations in your pilot client instead, for example next to each controller in its list of ATC.
+
 The [`airport` address](/spec/transport#the-airport-address) is for departure clearance and ATIS requests. Decide which
 station answers for an airport, including when a higher station covers it because clearance delivery or tower isn't
 online. If no station answers for the airport, reply with a Flight System Message that tells the pilot to revert to
@@ -76,7 +80,7 @@ For weather, answer each `5U` with exactly one `2U`, leaving out reports you don
 
 ## Relaying company messages
 
-If you support `company`, the aircraft sends you OOOI reports and free text addressed to the `company` address. The
+If you support `company`, the aircraft sends you OOOI and ETA reports and free text addressed to the `company` address. The
 address has no airline in it: decide which virtual airline gets the message, usually from the pilot's settings in your
 client. Two virtual airlines flying as the same real airline must stay separate. See
 [the company address](/spec/transport#the-company-address).

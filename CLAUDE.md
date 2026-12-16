@@ -47,6 +47,7 @@ src/content/docs/           All spec pages (.md/.mdx); the route follows the fil
     fsm.mdx                 A4 Flight System Message
     text.mdx                H1 free text (both directions)
     oooi.mdx                QP–QS OOOI reports
+    eta.mdx                 Q2 ETA report
     weather.mdx             5U/2U weather
     ads.mdx                 A6/B6 ADS-C (FANS 1/A, DO-258A)
   cpdlc/                    connections, uplink, downlink, parameters. Shown in the sidebar nested under ACARS → ATC Comms.
@@ -73,7 +74,7 @@ public/, src/assets/        Logo, wordmarks, banner SVGs
 
 - Provider clients bind `127.0.0.1` on a port in **60860–60867** (eight slots).
 - An airborne client scans those ports with `GET /`. The reply is `{ "protocol": "fsdlp", "version": 1, "provider": { "name", "type": "network"|"other", "features": [], "airframeId"? } }`. The optional `airframeId` (six hex digits, unique on the network, e.g. the pilot's member ID in hex) is the airframe ID the aircraft reports in ADS-C, taken from its `atc` provider client and taking priority over the aircraft's own address.
-- **Features** are label groups: `atc` (AFN, ATC Comms, DCL, OCL, FSM, ATIS, ADS-C), `company` (free text, OOOI) and `weather` (5U/2U). The ACARS overview gives each label's feature.
+- **Features** are label groups: `atc` (AFN, ATC Comms, DCL, OCL, FSM, ATIS, ADS-C), `company` (free text, OOOI, ETA) and `weather` (5U/2U). The ACARS overview gives each label's feature.
 - **Priority per feature:** for `atc` and `weather` a `network` provider wins; for `company` an `other` provider wins (a virtual airline's own client beats a network relaying for it). Ties go to the lowest port.
 - A network provider may relay `company` messages to virtual airlines (for example by webhook). How is out of scope.
 - Changing providers (rescan): features move without reconnecting, via a new `features` control message. `company`/`weather` move any time; `atc` must not move while any logon exists through the provider. A provider left with no features may stay connected.
@@ -114,6 +115,7 @@ public/, src/assets/        Logo, wordmarks, banner SVGs
 - **FSM** (A4): no time, date, `atcCenter` or `flightIdent` (envelope `timestamp`, `from`, `aircraft` carry them); the request it answers is given by `inReplyTo` (unsolicited FSMs have none, and no `status` either); `status` `RECEIVED`/`REJECTED`, `supplemental1`–`3` (a closed set of exact ARINC strings; `IF NO CLEARANCE WITHIN` takes a `minutes` field), `freeText`. `supplemental3` is reserved (ARINC only defines it for pushback).
 - **Free text** (H1): sent in both directions between the aircraft and `company`. `data` is `{ "text" }`, 1–220 printable ASCII characters plus `\n`. No ARINC sub-labels.
 - **OOOI** (QP Out, QQ Off, QR On, QS In): ARINC 620's ICAO-code reports, not the IATA-code QA–QD. Automatic downlinks to `company`. Common fields `departureAirport`, `destinationAirport`, `time` (ISO 8601), `freeText`; Out adds `fuelOnBoard`/`boardedFuel`, In adds `fuelOnBoard` and `pilotFlying` (codes 1–8); fuel needs `fuelUnit` `lb`|`kg`.
+- **ETA** (Q2): ARINC 620's ETA report, downlink to `company`, sent any number of times (crew request or automatic), each replacing the last. `destinationAirport` (ICAO, though ARINC uses IATA), `eta` (`hhmm`, the first such time after the envelope `timestamp`), optional `fuelOnBoard`+`fuelUnit`, `freeText`. A diversion is a Q2 with the new destination; ARINC's 5Y is not used.
 - **Weather** (5U request, 2U report): 5U is ARINC 620's label (free text there, structured here); 2U is FSDLP-defined since ARINC has no reply label. Request `{ airports, reports: ["METAR","TAF"] }`; report `{ reports: [{ airport, type, text }] }`, unavailable reports left out; the 2U's `inReplyTo` is the 5U's `id`. Own `weather` feature so a network can serve it while a VA handles `company`.
 - **ADS-C** (A6 requests, B6 reports and replies) follows FANS 1/A ADS-C in DO-258A, with plain units (decimal degrees, feet, knots, ISO times). Requests: `periodic` (interval ≥64 s, default 304), `demand`, `event` (`verticalRate`, `altitudeRange`, `lateralDeviation`, `waypointChange`), `cancel`, `cancel-all`, `cancel-emergency`. Downlinks: `report`, `ack`, `nak` (DO-258A reasons), `non-compliance` (`unsupported` list), `cancel-emergency`, `disconnect`. Groups are requested with a modulus. One connection per unit, at least four, created by the first A6; requires an AFN logon that accepted `ads`. Emergency mode uses contract 255. A5/B5 are dropped: position reports go through CPDLC DM48.
 - **ATIS** (B9/A9): one-time requests only, no automatic updates. `type` is `A` or `D` in both directions; ARINC's `C`, `T` and `E` are rejected with an FSM. Text is free text, at most 800 characters. An airport with a single ATIS answers both types. B9 goes to, and A9 comes from, the `airport` address; no logon needed.

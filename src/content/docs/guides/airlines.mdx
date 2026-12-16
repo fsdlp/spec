@@ -13,6 +13,8 @@ Through the `company` [feature](/spec/discovery#features), your software can rec
 
 - **OOOI reports** (`QP` to `QS`): the time of Out, Off, On and In, with fuel on board at Out and In, and who flew the
   take-off and landing. These are useful for automatic flight reports. See [OOOI](/spec/acars/oooi).
+- **ETA reports** (`Q2`): the estimated time of arrival at the destination, sent any number of times, and again with
+  the new destination after a diversion. See [ETA report](/spec/acars/eta).
 - **Free text** (`H1`) from the crew, and send free text back, for example gate assignments or dispatch notes. See
   [free text](/spec/acars/text).
 
@@ -71,6 +73,8 @@ messages. See [the company address](/spec/transport#the-company-address).
 - **Don't expect every aircraft to support FSDLP.** If no aircraft connects, fall back to however you tracked flights
   before.
 - **Expect each OOOI report once.** An aircraft may not send all four, for example after a reset in flight.
+- **Use the latest ETA.** Each ETA report replaces the one before. Its `eta` is `hhmm`: take the first such time after
+  the envelope's `timestamp`.
 - **Use ISO times.** OOOI times are full ISO 8601 dates and times in UTC, so flights that cross midnight need no
   guessing.
 - **Keep free text short.** It is limited to 220 printable ASCII characters and line breaks, and many displays only
