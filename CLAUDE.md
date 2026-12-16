@@ -95,7 +95,7 @@ public/, src/assets/        Logo, wordmarks, banner SVGs
 
 - `FN_CON` (B0): `position {lat, lon}`, `active`, `departureAirport`, `destinationAirport`, `applications` (`atc`, `ads`). The flight ID is in the envelope.
 - `FN_AK` (A0): `reason` (ARINC codes 0–5) and optionally `applications [{name, reason}]`. Its `from` may differ from the code the pilot entered (a general code such as `KUSA` answered by the actual station); it is matched to the FN_CON by `inReplyTo`. ARINC 622's requested-facility field is dropped.
-- Contact advisory: `FN_CAD {nextUnit, active}` → `FN_RESP {reason}` → `FN_CON`/`FN_AK` with the next unit → `FN_COMP {nextUnit, reason}`.
+- Contact advisory: `FN_CAD {nextUnit, active}` → `FN_RESP {reason}` → `FN_CON`/`FN_AK` with the next unit → `FN_COMP {nextUnit, reason}`. An `FN_CAD` from a unit without a logon is ignored, as are others while one is in progress. A non-zero `FN_RESP` declines (no `FN_CON`, no `FN_COMP`). `FN_COMP` carries the `FN_AK`'s reason, or 5 if none came in 5 minutes or the `FN_CON` was undeliverable, and the `FN_CAD`'s `nextUnit`; none is sent if the logon ends first.
 - Logon forwarding between ATSUs (`UM160` and then a `CR1` from the next unit) stays network-side.
 - 5-minute avionics timer. An unknown logon code gets `FN_AK` reason 5. No AFN logoff message (DO-258A). A logon ends when: the WebSocket closes (all); the pilot logs off or the flight ID changes (all; aircraft sends CPDLC DR1 with DM62 `COMMANDED TERMINATION` text and ADS-C disconnect reason 2 on each connection); the unit goes offline (that unit; provider sends an uplink DR1 and an ADS-C cancel-all on its behalf). END SERVICE and a new logon elsewhere don't end logons; a new logon clears the stored NDA.
 

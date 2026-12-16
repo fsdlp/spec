@@ -86,6 +86,12 @@ The flow is:
 5. Messages flow as `UP` and `DN`, numbered with `min` and `mrn` for each unit. See
    [message numbers](/spec/acars/atc#message-numbers).
 
+A unit may also ask you to log on to the next unit yourself, with an `FN_CAD`. Do it without involving the pilot: reply
+with an `FN_RESP`, send an `FN_CON` to the `nextUnit`, and when its `FN_AK` comes, or your 5-minute timer runs out,
+report the outcome to the first unit with an `FN_COMP`. Both replies carry the `FN_CAD`'s `id` in `inReplyTo`. See
+[contact advisory](/spec/acars/afn#contact-advisory), and [active unit](/spec/acars/afn#active-unit) for the `active`
+flag of that `FN_CON`.
+
 Keep a small state machine for the CDA and the NDA, as the diagrams in [connections](/spec/cpdlc/connections) do. Test
 these cases in particular:
 
@@ -124,5 +130,6 @@ Answer every request within 5 seconds.
 - [ ] Uses the `from` of an `FN_AK` or a clearance as the address for later messages.
 - [ ] Handles a `DR1` from the CDA, and drops all logons when the WebSocket closes.
 - [ ] Sends `DM99` to each new CDA.
+- [ ] Answers an `FN_CAD` with `FN_RESP`, logs on to the next unit, and reports it with `FN_COMP`.
 - [ ] Shows the pilot when a downlink is undeliverable.
 - [ ] Keeps leading zeros in squawks.

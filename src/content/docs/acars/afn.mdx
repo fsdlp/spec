@@ -117,6 +117,27 @@ sequenceDiagram
 While it is logging on to the next unit, the airborne client shall ignore further `FN_CAD` messages until it receives
 the `FN_AK` or its 5-minute timer expires.
 
+The airborne client shall also ignore an `FN_CAD` from a unit it is not logged on to. Only a unit with a logon can ask
+the aircraft to move on.
+
+The `FN_CON` sent because of an `FN_CAD` is built as for a logon the pilot makes: it carries the aircraft's current
+position and the flight's departure and destination airports, with the `active` flag described in
+[active unit](#active-unit). Like any other new logon, it clears the next data authority stored from
+`UM160 NEXT DATA AUTHORITY` ([ending a logon](#ending-a-logon)).
+
+The airborne client should accept every `FN_CAD` it does not ignore. It may decline one, with an `FN_RESP` whose
+`reason` is not `0`, for example `3` when it cannot take another logon. It then sends no `FN_CON` and no `FN_COMP`, and
+the unit that sent the `FN_CAD` is expected to contact the aircraft another way.
+
+The `FN_COMP` reports how the logon ended:
+
+- with the `reason` of the next unit's `FN_AK`, whether it accepted or refused the logon; or
+- with `reason` `5` if no `FN_AK` came within 5 minutes, or if the provider client answered the `FN_CON` with an
+  [`undeliverable`](/spec/transport#undeliverable) control message.
+
+If the logon ends before it has an outcome, because the WebSocket connection closed or the pilot logged off, no
+`FN_COMP` is sent.
+
 ### Active unit
 
 Each logon has an `active` flag that marks the unit that controls the aircraft, or is about to.
@@ -211,7 +232,7 @@ whether the aircraft will log on to the next unit, not whether that logon succee
 | Key      | Required | Description                                                         |
 |----------|----------|---------------------------------------------------------------------|
 | `type`   | Yes      | `FN_RESP`                                                           |
-| `reason` | Yes      | A [reason code](#reason-codes). `0` means the aircraft will log on. |
+| `reason` | Yes      | A [reason code](#reason-codes). `0` means the aircraft will log on; any other means it declines. |
 
 ```json
 {
@@ -229,8 +250,8 @@ reason code of the `FN_AK` that the next unit sent.
 | Key        | Required | Description                                                       |
 |------------|----------|-------------------------------------------------------------------|
 | `type`     | Yes      | `FN_COMP`                                                         |
-| `nextUnit` | Yes      | Logon code of the next unit.                                      |
-| `reason`   | Yes      | The [reason code](#reason-codes) from the next unit's `FN_AK`.    |
+| `nextUnit` | Yes      | Logon code of the next unit: the `nextUnit` of the `FN_CAD`, even if the `FN_AK` came from another code. |
+| `reason`   | Yes      | The [reason code](#reason-codes) from the next unit's `FN_AK`, or `5` if none came (see [contact advisory](#contact-advisory)). |
 
 ```json
 {
