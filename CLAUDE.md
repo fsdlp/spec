@@ -68,6 +68,22 @@ public/, src/assets/        Logo, wordmarks, banner SVGs
 - ACARS message pages follow one pattern: an intro describing the exchange, then a section per label (`## B3: Request Departure Clearance`), each with a field table (`Key | Required | Description`) and a JSON example of `data`. Show the full envelope only where the addressing matters (AFN, ATC Comms, connections).
 - JSON keys are camelCase. Values follow the shared encodings in `acars/index.mdx#value-encodings`: flight level and Mach as scaled integers (`alt-fl`, `spd-mach`), VHF frequency as integer kHz, squawk as a 4-octal-digit string, `"hhmm"` for planned/read-out times and durations (CPDLC `time` too), ISO 8601 UTC date-times for recorded moments (envelope, clearance `issued`, OOOI `time`), `{lat, lon}` for fixed lat/lon fields, and typed `pos-*` objects where a position can be of several kinds (OCL `entryPoint`, `routeDetail` array). The `{type, value}` wrapper is only used where a field can hold more than one kind. ADS-C keeps its own DO-258A plain units.
 
+### Keeping the fsdlp implementation in step
+
+The implementation lives in a separate repo at `~/Development/fsdlp`; its `CLAUDE.md` has the details. Whenever CPDLC
+elements are added, removed or changed in `cpdlc/uplink.mdx`, `cpdlc/downlink.mdx` or `cpdlc/parameters.mdx`, update
+that repo to match, after committing here:
+
+1. From the fsdlp repo root, run `python3 tools/generate_element_catalogs.py`. It regenerates the C# and TypeScript
+   catalogs and `aircraft-site/src/data/cpdlc.json` from these pages. Never hand-edit those files.
+2. Update the element counts in `ts/airborne/test/elements.test.ts`.
+3. Add or update any notes on `aircraft-site/src/content/docs/reference/cpdlc-uplink.mdx` or `cpdlc-downlink.mdx`
+   that match notes on the spec pages (such as which downlinks answer UM148).
+4. In fsdlp's `CLAUDE.md`, record the new spec commit that the code matches.
+5. Run the TypeScript tests (`npm run check && npm test` in `ts/airborne`), `dotnet test Fsdlp.slnx` and the aircraft
+   site's build. Its `npm run check-spec-links` fails on any new spec heading until the spec is republished at
+   `dlp.downstairsgeek.com`.
+
 ## Protocol summary (current state)
 
 ### Discovery (`discovery.mdx`)
