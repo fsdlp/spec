@@ -191,7 +191,7 @@ Similar to initiating connections, terminating connections is normally done by A
 
 Upon receiving a termination request, the following logic is used to determine whether the termination is accepted or rejected:
 
-1. If the termination request **does not** require a response (i.e. it does not include `UM117` or `UM120`), the aircraft shall:
+1. If the termination request **does not** require a response (i.e. it is `UM161` on its own), the aircraft shall:
     1. respond to the request with a [termination confirm](#confirm-1) message; and
     2. promote the NDA, if one exists, to be the CDA, and send it [`DM99`](#current-data-authority-message).
 2. If the termination request **does** require a response and the pilot responds with `DM0 WILCO`, the aircraft shall:
@@ -199,6 +199,11 @@ Upon receiving a termination request, the following logic is used to determine w
     2. promote the NDA, if one exists, to be the CDA, and send it [`DM99`](#current-data-authority-message).
 3. If the termination request **does** require a response and the pilot responds with `DM1 UNABLE`, the aircraft shall:
     1. respond to the request with a [termination reject](#reject-1) message.
+4. If `UM161` is one element of a [multi-element message](/spec/acars/atc#multi-element-messages) that cannot be
+   answered with `DM0 WILCO` (its response attribute is not `W/U`), the aircraft shall discard the message and send a
+   `DR1` with `DM62 — ERROR [error information]`, error `4` (end service with no valid response), on every
+   connection, as in section 4.6.2.2.2 of RTCA DO-258A. An ATC unit can use this to end connections abnormally, for
+   example by sending `UM161` with `UM159 — ERROR [error information]` and error `7` (commanded termination).
 
 Below is an example of a successful termination with an NDA that eventually becomes the CDA:
 
