@@ -2,9 +2,6 @@
 title: Parameters
 ---
 
-import { Code } from '@astrojs/starlight/components';
-
-
 Many message elements have parameters that communicate specific conditions or instructions, such as climbing to an altitude, or requesting different airspeeds on approach. Previous solutions have relied heavily on aircraft-side parsing of entire message strings or of delimited fields, but the interpretation of the parameters' values has been historically vague.
 
 Within FSDLP, each message element describes exactly what kind of value is expected, and then an object with the unit and value together is provided in the uplink or downlink. For example, to convey an altitude of 25,000 feet, either of the two parameter objects can be used:
@@ -20,39 +17,43 @@ Other ACARS messages encode the same kinds of value in the same way. See [value 
 
 The following table summarizes all of the different parameter types:
 
-| `type` | Example | Unit | Range |
+<div class="parameter-types">
+
+| `type` | Example `value` | Unit | Range |
 |-|-|-|-|
-| [`alt-fl`](#alt-fl) | <Code lang="json" code={'{"type": "alt-fl", "value": 360}'} /> | `100 ft` | `30–600` |
-| [`alt-ft`](#alt-ft) | <Code lang="json" code={'{"type": "alt-ft", "value": 5000}'} /> | `1 ft` | `0–25000` |
-| [`deg`](#deg) | <Code lang="json" code={'{"type": "deg", "value": 180}'} /> | `1 deg` | `1–360` |
-| [`dist`](#dist) | <Code lang="json" code={'{"type": "dist", "value": 305}'} /> | `0.1 nmi` | `0–9999` |
-| [`freq-hf`](#freq-hf) | <Code lang="json" code={'{"type": "freq-hf", "value": 13306}'} /> | `1 kHz` | `2850–28000` |
-| [`freq-vhf`](#freq-vhf) | <Code lang="json" code={'{"type": "freq-vhf", "value": 121900}'} /> | `1 kHz` | `118000–136975` |
-| [`spd-kts`](#spd-kts) | <Code lang="json" code={'{"type": "spd-kts", "value": 25}'} /> | `10 kts` | `7–38` |
-| [`spd-mach`](#spd-mach) | <Code lang="json" code={'{"type": "spd-mach", "value": 82}'} /> | `0.01 mach` | `61–99` |
-| [`time`](#time) | <Code lang="json" code={'{"type": "time", "value": "0635"}'} /> | `hhmm` | `0000–2359` |
-| [`qnh-hpa`](#qnh-hpa) | <Code lang="json" code={'{"type": "qnh-hpa", "value": 1013}'} /> | `1 hPa` | `850–1050` |
-| [`qnh-inhg`](#qnh-inhg) | <Code lang="json" code={'{"type": "qnh-inhg", "value": 2992}'} /> | `0.01 inHg` | `2500–3100` |
+| [`alt-fl`](#alt-fl) | `360` | `100 ft` | `30–600` |
+| [`alt-ft`](#alt-ft) | `5000` | `1 ft` | `0–25000` |
+| [`deg`](#deg) | `180` | `1 deg` | `1–360` |
+| [`dist`](#dist) | `305` | `0.1 nmi` | `0–9999` |
+| [`freq-hf`](#freq-hf) | `13306` | `1 kHz` | `2850–28000` |
+| [`freq-vhf`](#freq-vhf) | `121900` | `1 kHz` | `118000–136975` |
+| [`spd-kts`](#spd-kts) | `25` | `10 kts` | `7–38` |
+| [`spd-mach`](#spd-mach) | `82` | `0.01 mach` | `61–99` |
+| [`time`](#time) | `"0635"` | `hhmm` | `0000–2359` |
+| [`qnh-hpa`](#qnh-hpa) | `1013` | `1 hPa` | `850–1050` |
+| [`qnh-inhg`](#qnh-inhg) | `2992` | `0.01 inHg` | `2500–3100` |
 |||||
-| [`atsu`](#atsu) | <Code lang="json" code={'{\n\t"type": "atsu",\n\t"value": {\n\t\t"ident": "LKAA",\n\t\t"name": "PRAHA",\n\t\t"func": 7\n\t}\n}'} /> |||
-| [`beacon`](#beacon) | <Code lang="json" code={'{"type": "beacon", "value": "7500"}'} /> |||
-| [`dir`](#dir) | <Code lang="json" code={'{"type": "dir", "value": 0}'} /> |||
-| [`pos-fix`](#pos-fix) | <Code lang="json" code={'{"type": "pos-fix", "value": "LENDY"}'} /> |||
-| [`pos-navaid`](#pos-navaid) | <Code lang="json" code={'{"type": "pos-navaid", "value": "CRI"}'} /> |||
-| [`pos-airport`](#pos-airport) | <Code lang="json" code={'{"type": "pos-airport", "value": "KJFK"}'} /> |||
-| [`pos-latlon`](#pos-latlon) | <Code lang="json" code={'{\n\t"type": "pos-latlon",\n\t"value": {"lat": 40.6446, "lon": -73.7797}\n}'} /> |||
-| [`pos-pbd`](#pos-pbd) | <Code lang="json" code={'{\n\t"type": "pos-pbd",\n\t"value": {"fix": "CRI", "bearing": 90, "distance": 200}\n}'} /> |||
+| [`atsu`](#atsu) | `{"ident": "LKAA", "name": "PRAHA", "func": 7}` |||
+| [`beacon`](#beacon) | `"7500"` |||
+| [`dir`](#dir) | `0` |||
+| [`pos-fix`](#pos-fix) | `"LENDY"` |||
+| [`pos-navaid`](#pos-navaid) | `"CRI"` |||
+| [`pos-airport`](#pos-airport) | `"KJFK"` |||
+| [`pos-latlon`](#pos-latlon) | `{"lat": 40.6446, "lon": -73.7797}` |||
+| [`pos-pbd`](#pos-pbd) | `{"fix": "CRI", "bearing": 90, "distance": 200}` |||
 | [`pos-pbpb`](#pos-pbpb) | See [below](#pos-pbpb) |||
 | [`position-report`](#position-report-1) | See [below](#position-report-1) |||
 | [`route`](#route) | See [below](#route) |||
-| [`airway`](#airway) | <Code lang="json" code={'{"type": "airway", "value": "UL607"}'} /> |||
+| [`airway`](#airway) | `"UL607"` |||
 | [`track`](#track) | See [below](#track) |||
-| [`procedure`](#procedure-1) | <Code lang="json" code={'{\n\t"type": "procedure",\n\t"value": {"kind": 2, "name": "TERPZ8"}\n}'} /> |||
-| [`leg-time`](#leg-time) | <Code lang="json" code={'{"type": "leg-time", "value": 15}'} /> | `0.1 min` | `1–99` |
-| [`logon`](#logon) | <Code lang="json" code={'{"type": "logon", "value": "EKDK"}'} /> |||
-| [`error`](#error) | <Code lang="json" code={'{"type": "error", "value": 7}'} /> || `0–10` |
-| [`text`](#text) | <Code lang="json" code={'{"type": "text", "value": "HELLO, WORLD!"}'} /> |||
-| [`number`](#number) | <Code lang="json" code={'{"type": "number", "value": 10}'} /> |||
+| [`procedure`](#procedure-1) | `{"kind": 2, "name": "TERPZ8"}` |||
+| [`leg-time`](#leg-time) | `15` | `0.1 min` | `1–99` |
+| [`logon`](#logon) | `"EKDK"` |||
+| [`error`](#error) | `7` || `0–10` |
+| [`text`](#text) | `"HELLO, WORLD!"` |||
+| [`number`](#number) | `10` |||
+
+</div>
 
 
 
