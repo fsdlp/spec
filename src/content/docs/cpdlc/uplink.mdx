@@ -163,6 +163,7 @@ A message sent from an ATC unit to an aircraft is known as an **uplink**. Depend
         { id: "UM120", resp: "W/U", str: "MONITOR [unit name] [frequency]" },
         { id: "UM123", resp: "W/U", str: "SQUAWK [beacon code]" },
         { id: "UM127", resp: "R", str: "REPORT BACK ON ROUTE" },
+        { id: "UM133", resp: "NE", str: "CONFIRM ALTITUDE" },
         { id: "UM134", resp: "NE", str: "CONFIRM SPEED" },
         { id: "UM135", resp: "NE", str: "CONFIRM ASSIGNED ALTITUDE" },
         { id: "UM137", resp: "NE", str: "CONFIRM ASSIGNED ROUTE" },
@@ -184,3 +185,12 @@ A message sent from an ATC unit to an aircraft is known as an **uplink**. Depend
         { id: "UM169", resp: "R", str: "[text]" },
     ]}
 />
+
+### UM148: When Can You Accept
+
+The aircraft answers `UM148 — WHEN CAN YOU ACCEPT [altitude]` with one of the following [downlink](/spec/cpdlc/downlink#list-of-messages) messages, with an `mrn` of the uplink's `min`:
+
+- `DM81 — WE CAN ACCEPT [altitude] AT [time]`, giving the time from which the aircraft can accept the level.
+- `DM82 — WE CANNOT ACCEPT [altitude]`, if it cannot accept the level.
+
+The `[altitude]` in the reply should be the one in the UM148. As UM148 has the `NE` attribute, the exchange is closed when the uplink is sent, and the reply is informative.
