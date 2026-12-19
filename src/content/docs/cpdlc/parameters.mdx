@@ -23,6 +23,8 @@ The following table summarizes all of the different parameter types:
 |-|-|-|-|
 | [`alt-fl`](#alt-fl) | `360` | `100 ft` | `30–600` |
 | [`alt-ft`](#alt-ft) | `5000` | `1 ft` | `0–25000` |
+| [`alt-fl-m`](#alt-fl-m) | `720` | `10 m` | `100–2000` |
+| [`alt-m`](#alt-m) | `1500` | `1 m` | `0–16000` |
 | [`deg`](#deg) | `180` | `1 deg` | `1–360` |
 | [`dist`](#dist) | `305` | `0.1 nmi` | `0–9999` |
 | [`freq-hf`](#freq-hf) | `13306` | `1 kHz` | `2850–28000` |
@@ -75,6 +77,26 @@ Altitude in **feet (ft)**. `value` shall be an integer between 0 and 25000, incl
 
 ```json
 {"type": "alt-ft", "value": 5000}  // 5000 ft
+```
+
+
+### `alt-fl-m`
+
+Altitude represented as a **metric flight level**, as used where levels are assigned in metres. `value` shall be an
+integer between 100 and 2000, inclusive, where one unit is equal to 10 metres.
+
+```json
+{"type": "alt-fl-m", "value": 720}  // S0720, 7200 m
+```
+
+
+### `alt-m`
+
+Altitude in **metres (m)**. `value` shall be an integer between 0 and 16000, inclusive, where one unit is equal to 1
+metre.
+
+```json
+{"type": "alt-m", "value": 1500}  // 1500 m
 ```
 
 
@@ -515,8 +537,8 @@ an object of:
 |-------------------|----------|-------------------------------------------------------------------|-----------------------------------------------------------------------------|
 | `position`        | Yes      | [`pos-fix`](#pos-fix), [`pos-navaid`](#pos-navaid), [`pos-airport`](#pos-airport), [`pos-latlon`](#pos-latlon) or [`pos-pbd`](#pos-pbd) | The position being reported, usually the waypoint just passed.              |
 | `time`            | Yes      | [`time`](#time)                                                   | The time over `position`.                                                   |
-| `altitude`        | Yes      | [`alt-fl`](#alt-fl) or [`alt-ft`](#alt-ft)                        | The current level, or the level being passed if climbing or descending.     |
-| `clearedAltitude` | No       | [`alt-fl`](#alt-fl) or [`alt-ft`](#alt-ft)                        | The cleared level. Shall be included if the aircraft is not maintaining it. |
+| `altitude`        | Yes      | An [altitude](#altitude) type                                     | The current level, or the level being passed if climbing or descending.     |
+| `clearedAltitude` | No       | An [altitude](#altitude) type                                     | The cleared level. Shall be included if the aircraft is not maintaining it. |
 | `next`            | No       | Object of `position` and `time`                                   | The next position, and the estimated time over it.                          |
 | `ensuing`         | No       | A position type, as for `position`                                | The significant point after `next`.                                         |
 | `speed`           | No       | [`spd-kts`](#spd-kts) or [`spd-mach`](#spd-mach)                  | The assigned speed. Shall be included if ATC has assigned a speed.          |
