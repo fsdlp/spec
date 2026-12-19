@@ -180,15 +180,34 @@ A message sent from an ATC unit to an aircraft is known as an **uplink**. Depend
         { id: "UM161", resp: "N", str: "END SERVICE" },
         { id: "UM162", resp: "NE", str: "SERVICE UNAVAILABLE" },
         { id: "UM163", resp: "N", str: "[logon code]" },
+        { id: "UM165", resp: "N", str: "THEN" },
         { id: "UM166", resp: "N", str: "DUE TO TRAFFIC" },
         { id: "UM167", resp: "N", str: "DUE TO AIRSPACE RESTRICTION" },
+        { id: "UM171", resp: "W/U", str: "CLIMB AT [vertical rate] MINIMUM" },
+        { id: "UM172", resp: "W/U", str: "CLIMB AT [vertical rate] MAXIMUM" },
+        { id: "UM173", resp: "W/U", str: "DESCEND AT [vertical rate] MINIMUM" },
+        { id: "UM174", resp: "W/U", str: "DESCEND AT [vertical rate] MAXIMUM" },
         { id: "UM177", resp: "NE", str: "AT PILOTS DISCRETION" },
         { id: "UM179", resp: "W/U", str: "SQUAWK IDENT" },
         { id: "UM183", resp: "N", str: "CURRENT ATC UNIT [unit name]" },
+        { id: "UM190", resp: "W/U", str: "FLY HEADING [degrees]" },
+        { id: "UM211", resp: "N", str: "REQUEST FORWARDED" },
+        { id: "UM213", resp: "R", str: "[position] ALTIMETER [altimeter]" },
+        { id: "UM215", resp: "W/U", str: "TURN [direction] [degrees]" },
+        { id: "UM222", resp: "R", str: "NO SPEED RESTRICTION" },
+        { id: "UM231", resp: "NE", str: "STATE PREFERRED LEVEL" },
+        { id: "UM232", resp: "NE", str: "STATE TOP OF DESCENT" },
+        { id: "UM237", resp: "N", str: "REQUEST AGAIN WITH NEXT UNIT" },
         {},
         { id: "UM169", resp: "R", str: "[text]" },
+        { id: "UM196", resp: "W/U", str: "[text]" },
+        { id: "UM205", resp: "A/N", str: "[text]" },
     ]}
 />
+
+### UM120: Monitor
+
+The aircraft may add `DM89 — MONITORING [unit name] [frequency]` to the `DM0 — WILCO` answering `UM120 — MONITOR [unit name] [frequency]`, repeating the uplink's unit and frequency. It shall not send `DM89` in answer to `UM117 — CONTACT [unit name] [frequency]`, as the pilot then contacts the unit by voice.
 
 ### UM148: When Can You Accept
 
@@ -198,3 +217,19 @@ The aircraft answers `UM148 — WHEN CAN YOU ACCEPT [altitude]` with one of the 
 - `DM82 — WE CANNOT ACCEPT [altitude]`, if it cannot accept the level.
 
 The `[altitude]` in the reply should be the one in the UM148. As UM148 has the `NE` attribute, the exchange is closed when the uplink is sent, and the reply is informative.
+
+### UM213: Altimeter
+
+The `[position]` of `UM213 — [position] ALTIMETER [altimeter]` should be the [`pos-airport`](/spec/cpdlc/parameters#pos-airport) whose altimeter setting is given.
+
+### UM215: Turn
+
+The `[degrees]` of `UM215 — TURN [direction] [degrees]` is the number of degrees to turn by, not a heading. Its `[direction]` shall be left or right.
+
+### UM231 and UM232: Preferred Level and Top of Descent
+
+The aircraft answers `UM231 — STATE PREFERRED LEVEL` with `DM106 — PREFERRED LEVEL [altitude]`, and `UM232 — STATE TOP OF DESCENT` with `DM109 — TOP OF DESCENT [time]`, giving its estimated time at the top of descent, each with an `mrn` of the uplink's `min`. As with UM148, both uplinks have the `NE` attribute, so the exchange is closed when the uplink is sent, and the reply is informative.
+
+### Free Text
+
+Free text takes the response attribute of the element chosen to carry it: `UM169` when the aircraft must answer `ROGER`, `UM196` when it must answer `WILCO` or `UNABLE`, and `UM205` when it must answer `AFFIRM` or `NEGATIVE`.

@@ -31,6 +31,8 @@ The following table summarizes all of the different parameter types:
 | [`freq-vhf`](#freq-vhf) | `121900` | `1 kHz` | `118000–136975` |
 | [`spd-kts`](#spd-kts) | `25` | `10 kts` | `7–38` |
 | [`spd-mach`](#spd-mach) | `82` | `0.01 mach` | `61–99` |
+| [`vs-fpm`](#vs-fpm) | `15` | `100 ft/min` | `0–60` |
+| [`vs-mpm`](#vs-mpm) | `50` | `10 m/min` | `0–200` |
 | [`time`](#time) | `"0635"` | `hhmm` | `0000–2359` |
 | [`qnh-hpa`](#qnh-hpa) | `1013` | `1 hPa` | `850–1050` |
 | [`qnh-inhg`](#qnh-inhg) | `2992` | `0.01 inHg` | `2500–3100` |
@@ -163,6 +165,29 @@ Speed represented as a **Mach number**. `value` shall be an integer between 61 a
 
 ```json
 {"type": "spd-mach", "value": 82}  // 0.82 mach
+```
+
+
+## Vertical Rate
+
+
+### `vs-fpm`
+
+Rate of climb or descent in **feet per minute (ft/min)**. `value` shall be an integer between 0 and 60, inclusive, where
+one unit is equal to 100 feet per minute.
+
+```json
+{"type": "vs-fpm", "value": 15}  // 1500 ft/min
+```
+
+
+### `vs-mpm`
+
+Rate of climb or descent in **metres per minute (m/min)**. `value` shall be an integer between 0 and 200, inclusive,
+where one unit is equal to 10 metres per minute.
+
+```json
+{"type": "vs-mpm", "value": 50}  // 500 m/min
 ```
 
 
