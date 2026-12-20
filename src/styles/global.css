@@ -56,6 +56,22 @@ code {
     border-radius: 0.25em;
 }
 
+/* Starlight lets inline code break anywhere, so a table squeezes columns of short code values
+   (units, ranges) down to one character wide instead of scrolling. Break only at spaces, and
+   never in the first column, which holds identifiers (feature names, JSON keys, labels). */
+.sl-markdown-content td code {
+    overflow-wrap: normal;
+}
+
+.sl-markdown-content td:first-child code {
+    white-space: nowrap;
+}
+
+/* The parameter types table: keep units and ranges on one line. */
+.parameter-types td:nth-child(n + 3) > code {
+    white-space: nowrap;
+}
+
 .collapse {
     visibility: visible;
 }

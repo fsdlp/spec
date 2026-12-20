@@ -2,9 +2,6 @@
 title: Parameters
 ---
 
-import { Code } from '@astrojs/starlight/components';
-
-
 Many message elements have parameters that communicate specific conditions or instructions, such as climbing to an altitude, or requesting different airspeeds on approach. Previous solutions have relied heavily on aircraft-side parsing of entire message strings or of delimited fields, but the interpretation of the parameters' values has been historically vague.
 
 Within FSDLP, each message element describes exactly what kind of value is expected, and then an object with the unit and value together is provided in the uplink or downlink. For example, to convey an altitude of 25,000 feet, either of the two parameter objects can be used:
@@ -16,31 +13,51 @@ Within FSDLP, each message element describes exactly what kind of value is expec
 
 For each message element, all parameters **must** be provided.
 
+Other ACARS messages encode the same kinds of value in the same way. See [value encodings](/spec/acars#value-encodings).
+
 The following table summarizes all of the different parameter types:
 
-| `type` | Example | Unit | Range |
+<div class="parameter-types">
+
+| `type` | Example `value` | Unit | Range |
 |-|-|-|-|
-| [`alt-fl`](#alt-fl) | <Code lang="json" code={'{"type": "alt-fl", "value": 360}'} /> | `100 ft` | `30–600` |
-| [`alt-ft`](#alt-ft) | <Code lang="json" code={'{"type": "alt-ft", "value": 5000}'} /> | `1 ft` | `0–25000` |
-| [`deg`](#deg) | <Code lang="json" code={'{"type": "deg", "value": 180}'} /> | `1 deg` | `1–360` |
-| [`dist`](#dist) | <Code lang="json" code={'{"type": "dist", "value": 305}'} /> | `0.1 nmi` | `0–9999` |
-| [`freq-hf`](#freq-hf) | <Code lang="json" code={'{"type": "freq-hf", "value": 13306}'} /> | `1 kHz` | `2850–28000` |
-| [`freq-vhf`](#freq-vhf) | <Code lang="json" code={'{"type": "freq-vhf", "value": 121900}'} /> | `1 kHz` | `118000–136975` |
-| [`spd-kts`](#spd-kts) | <Code lang="json" code={'{"type": "spd-kts", "value": 6}'} /> | `10 kts` | `7–38` |
-| [`spd-mach`](#spd-mach) | <Code lang="json" code={'{"type": "spd-mach", "value": 82}'} /> | `0.01 mach` | `61–99` |
-| [`time`](#time) | <Code lang="json" code={'{\n\t"type": "time",\n\t"value": {"hrs": 6, "min": 35}\n}'} /> | `1 hr`<br/>`1 min` | `0–23`<br/>`0–59` |
-| [`qnh-hpa`](#qnh-hpa) | <Code lang="json" code={'{"type": "qnh-hpa", "value": 1013}'} /> | `1 hPa` | `850–1050` |
-| [`qnh-inhg`](#qnh-inhg) | <Code lang="json" code={'{"type": "qnh-inhg", "value": 2992}'} /> | `0.01 inHg` | `2500–3100` |
+| [`alt-fl`](#alt-fl) | `360` | `100 ft` | `30–600` |
+| [`alt-ft`](#alt-ft) | `5000` | `1 ft` | `0–25000` |
+| [`alt-fl-m`](#alt-fl-m) | `720` | `10 m` | `100–2000` |
+| [`alt-m`](#alt-m) | `1500` | `1 m` | `0–16000` |
+| [`deg`](#deg) | `180` | `1 deg` | `1–360` |
+| [`dist`](#dist) | `305` | `0.1 nmi` | `0–9999` |
+| [`freq-hf`](#freq-hf) | `13306` | `1 kHz` | `2850–28000` |
+| [`freq-vhf`](#freq-vhf) | `121900` | `1 kHz` | `118000–136975` |
+| [`spd-kts`](#spd-kts) | `25` | `10 kts` | `7–38` |
+| [`spd-mach`](#spd-mach) | `82` | `0.01 mach` | `61–99` |
+| [`vs-fpm`](#vs-fpm) | `15` | `100 ft/min` | `0–60` |
+| [`vs-mpm`](#vs-mpm) | `50` | `10 m/min` | `0–200` |
+| [`time`](#time) | `"0635"` | `hhmm` | `0000–2359` |
+| [`qnh-hpa`](#qnh-hpa) | `1013` | `1 hPa` | `850–1050` |
+| [`qnh-inhg`](#qnh-inhg) | `2992` | `0.01 inHg` | `2500–3100` |
 |||||
-| [`atsu`](#atsu) | <Code lang="json" code={'{\n\t"type": "atsu",\n\t"value": {\n\t\t"ident": "LKAA",\n\t\t"name": "PRAHA",\n\t\t"func": 7\n\t}\n}'} /> |||
-| [`beacon`](#beacon) | <Code lang="json" code={'{"type": "beacon", "value": 7500}'} /> |||
-| [`dir`](#dir) | <Code lang="json" code={'{"type": "dir", "value": 0}'} /> |||
-| [`pos-fix`](#pos-fix) | <Code lang="json" code={'{"type": "pos-fix", "value": "LENDY"}'} /> |||
-| [`pos-navaid`](#pos-navaid) | <Code lang="json" code={'{"type": "pos-navaid", "value": "CRI"}'} /> |||
-| [`pos-airport`](#pos-airport) | <Code lang="json" code={'{"type": "pos-airport", "value": "KJFK"}'} /> |||
-| [`pos-latlon`](#pos-latlon) | <Code lang="json" code={'{\n\t"type": "pos-latlon",\n\t"value": {"lat": 40.6446, "lon": -73.7797}\n}'} /> |||
-| [`text`](#text) | <Code lang="json" code={'{"type": "text", "value": "HELLO, WORLD!"}'} /> |||
-| [`number`](#number) | <Code lang="json" code={'{"type": "number", "value": 10}'} /> |||
+| [`atsu`](#atsu) | `{"ident": "LKAA", "name": "PRAHA", "func": 7}` |||
+| [`beacon`](#beacon) | `"7500"` |||
+| [`dir`](#dir) | `0` |||
+| [`pos-fix`](#pos-fix) | `"LENDY"` |||
+| [`pos-navaid`](#pos-navaid) | `"CRI"` |||
+| [`pos-airport`](#pos-airport) | `"KJFK"` |||
+| [`pos-latlon`](#pos-latlon) | `{"lat": 40.6446, "lon": -73.7797}` |||
+| [`pos-pbd`](#pos-pbd) | `{"fix": "CRI", "bearing": 90, "distance": 200}` |||
+| [`pos-pbpb`](#pos-pbpb) | See [below](#pos-pbpb) |||
+| [`position-report`](#position-report-1) | See [below](#position-report-1) |||
+| [`route`](#route) | See [below](#route) |||
+| [`airway`](#airway) | `"UL607"` |||
+| [`track`](#track) | See [below](#track) |||
+| [`procedure`](#procedure-1) | `{"kind": 2, "name": "TERPZ8"}` |||
+| [`leg-time`](#leg-time) | `15` | `0.1 min` | `1–99` |
+| [`logon`](#logon) | `"EKDK"` |||
+| [`error`](#error) | `7` || `0–10` |
+| [`text`](#text) | `"HELLO, WORLD!"` |||
+| [`number`](#number) | `10` |||
+
+</div>
 
 
 
@@ -62,6 +79,26 @@ Altitude in **feet (ft)**. `value` shall be an integer between 0 and 25000, incl
 
 ```json
 {"type": "alt-ft", "value": 5000}  // 5000 ft
+```
+
+
+### `alt-fl-m`
+
+Altitude represented as a **metric flight level**, as used where levels are assigned in metres. `value` shall be an
+integer between 100 and 2000, inclusive, where one unit is equal to 10 metres.
+
+```json
+{"type": "alt-fl-m", "value": 720}  // S0720, 7200 m
+```
+
+
+### `alt-m`
+
+Altitude in **metres (m)**. `value` shall be an integer between 0 and 16000, inclusive, where one unit is equal to 1
+metre.
+
+```json
+{"type": "alt-m", "value": 1500}  // 1500 m
 ```
 
 
@@ -118,16 +155,39 @@ Frequency of a very-high-frequency (VHF) station in **kilohertz (kHz)**. `value`
 Indicated airspeed in **knots (kts)**. `value` shall be an integer between 7 and 38, inclusive, where one unit is equal to 10 knots.
 
 ```json
-{"type": "spd-kts", "value": 6}  // 60 kts
+{"type": "spd-kts", "value": 25}  // 250 kts
 ```
 
 
 ### `spd-mach`
 
-Indicated airspeed represented as a **mach number**. `value` shall be an integer between 61 and 99, inclusive, where one unit is equal to 0.01 mach.
+Speed represented as a **Mach number**. `value` shall be an integer between 61 and 99, inclusive, where one unit is equal to 0.01 mach.
 
 ```json
 {"type": "spd-mach", "value": 82}  // 0.82 mach
+```
+
+
+## Vertical Rate
+
+
+### `vs-fpm`
+
+Rate of climb or descent in **feet per minute (ft/min)**. `value` shall be an integer between 0 and 60, inclusive, where
+one unit is equal to 100 feet per minute.
+
+```json
+{"type": "vs-fpm", "value": 15}  // 1500 ft/min
+```
+
+
+### `vs-mpm`
+
+Rate of climb or descent in **metres per minute (m/min)**. `value` shall be an integer between 0 and 200, inclusive,
+where one unit is equal to 10 metres per minute.
+
+```json
+{"type": "vs-mpm", "value": 50}  // 500 m/min
 ```
 
 
@@ -136,18 +196,10 @@ Indicated airspeed represented as a **mach number**. `value` shall be an integer
 
 ### `time`
 
-Time represented by hours and minutes. In most contexts, this shall be interpreted as **universal coordinated time (UTC)**, but in others it may simply represent a duration. `value` shall be an object of:
-- `hrs`, an integer between 0 and 23, inclusive; and
-- `min`, an integer between 0 and 59, inclusive.
+Time represented by hours and minutes. In most contexts, this shall be interpreted as **universal coordinated time (UTC)**, but in others it may simply represent a duration. `value` shall be a string of four digits, `hhmm`, where `hh` is between `00` and `23` and `mm` is between `00` and `59`.
 
 ```json
-{
-    "type": "time",
-    "value": {
-        "hrs": 6,
-        "min": 35
-    }
-}
+{"type": "time", "value": "0635"}  // 06:35 UTC
 ```
 
 
@@ -177,20 +229,131 @@ Altimeter in **hectopascals (hPa)**. `value` shall be an integer between 850 and
 
 ### `route`
 
+A **route clearance**, following the `Routeclearance` of RTCA DO-258A. `value` shall be an object of the fields below.
+Every field is optional, but at least one shall be present.
+
+| Key                  | Type                                     | Description                                                       |
+|----------------------|------------------------------------------|-------------------------------------------------------------------|
+| `departureAirport`   | String                                   | ICAO code of the departure airport.                               |
+| `departureRunway`    | String                                   | Departure runway, e.g. `33L`.                                     |
+| `departureProcedure` | [`procedure`](#procedure-1) value        | The standard instrument departure.                                |
+| `elements`           | Array of 1 to 128 typed objects          | The route, in order. See below.                                   |
+| `arrivalProcedure`   | [`procedure`](#procedure-1) value        | The standard arrival.                                             |
+| `arrivalRunway`      | String                                   | Arrival runway.                                                   |
+| `approachProcedure`  | [`procedure`](#procedure-1) value        | The approach.                                                     |
+| `destinationAirport` | String                                   | ICAO code of the destination airport.                             |
+
+The procedure fields hold the `value` of a `procedure` parameter, without its `type`. Each item of `elements` is one
+of:
+
+- a position: [`pos-fix`](#pos-fix), [`pos-navaid`](#pos-navaid), [`pos-airport`](#pos-airport),
+  [`pos-latlon`](#pos-latlon), [`pos-pbd`](#pos-pbd) or [`pos-pbpb`](#pos-pbpb);
+- an [`airway`](#airway); or
+- a [`track`](#track).
+
+```json
+{
+    "type": "route",
+    "value": {
+        "departureAirport": "KBWI",
+        "departureRunway": "33L",
+        "departureProcedure": { "kind": 2, "name": "TERPZ8", "transition": "MOL" },
+        "elements": [
+            { "type": "pos-fix", "value": "MOL" },
+            { "type": "airway", "value": "J22" },
+            { "type": "pos-navaid", "value": "SBV" }
+        ],
+        "arrivalProcedure": { "kind": 0, "name": "CHSLY5" },
+        "arrivalRunway": "18C",
+        "approachProcedure": { "kind": 1, "name": "I18C" },
+        "destinationAirport": "KCLT"
+    }
+}
+```
+
+:::note
+DO-258A also allows an airway intercept and additional route information, such as along-track waypoints, in a route
+clearance. FSDLP leaves them out.
+:::
 
 
+### `airway`
 
-## ATSU Unit
+An **airway** in a route clearance. `value` shall be the airway identifier, 1 to 5 characters.
+
+```json
+{"type": "airway", "value": "UL607"}
+```
+
+
+### `track`
+
+A **named track**, such as a North Atlantic or Pacific organized track, in a route clearance. `value` shall be an
+object of:
+- `name`, the track's name, 3 to 6 characters; and
+- `points`, the track's points as an array of 1 to 128 objects of `lat` and `lon`, as in
+  [`pos-latlon`](#pos-latlon).
+
+```json
+{
+    "type": "track",
+    "value": {
+        "name": "NATA",
+        "points": [
+            { "lat": 55, "lon": -15 },
+            { "lat": 56, "lon": -20 },
+            { "lat": 57, "lon": -30 }
+        ]
+    }
+}
+```
+
+
+## Procedure
+
+
+### `procedure`
+
+A **published procedure**, following the `Procedurename` of RTCA DO-258A. `value` shall be an object of:
+- `kind`, an integer: `0` for an arrival, `1` for an approach, or `2` for a departure;
+- `name`, the procedure's name, 1 to 6 characters; and
+- `transition`, optionally, the name of the transition, 1 to 5 characters.
+
+```json
+{"type": "procedure", "value": {"kind": 2, "name": "TERPZ8", "transition": "MOL"}}
+```
+
+
+## Leg Type
+
+
+The leg of a hold, as either a distance or a time:
+
+- a distance, as a [`dist`](#dist); or
+- a time, as a `leg-time`.
+
+
+### `leg-time`
+
+Hold leg time in **tenths of a minute**. `value` shall be an integer between 1 and 99, inclusive.
+
+```json
+{"type": "leg-time", "value": 15}  // 1.5 minutes
+```
+
+
+## Unit Name
 
 
 ### `atsu`
 
-An **air traffic service unit (ATSU) identifier** represented by the unit identifier, name, and function. `value` shall be an object of:
-- `ident`, the 4-letter ICAO identifier of the unit;
-- `name`, the human-readable name of the unit; and
+An **ATC unit**, identified by its logon code or its name, and its function, following the `ICAOunitname` of RTCA
+DO-258A. `value` shall be an object of:
+- `ident`, optionally, the [logon code](/spec/transport#logon-codes) of the unit;
+- `name`, optionally, the human-readable name of the unit, 3 to 18 characters; and
 - `func`, an integer between 0 and 7, inclusive, where each value corresponds to the following functions:
 
-| Value | Direction |
+| Value | Function |
 |-:|-|
 | `0` | Center |
 | `1` | Approach |
@@ -201,8 +364,11 @@ An **air traffic service unit (ATSU) identifier** represented by the unit identi
 | `6` | Departure |
 | `7` | Control |
 
+At least one of `ident` and `name` shall be present. A unit that has no logon code, such as a station that is only
+reachable by voice, is given by its name.
+
 ```json
-// PHRAHA CONTROL
+// PRAHA CONTROL
 {
     "type": "atsu",
     "value": {
@@ -214,15 +380,54 @@ An **air traffic service unit (ATSU) identifier** represented by the unit identi
 ```
 
 
+## Logon Code
+
+
+### `logon`
+
+The [logon code](/spec/transport#logon-codes) of an ATC unit, used where DO-258A uses a four-character ICAO facility
+designation. `value` shall be the logon code.
+
+```json
+{"type": "logon", "value": "EKDK"}
+```
+
+
+## Error Information
+
+
+### `error`
+
+An **error code**, following the `Errorinformation` of RTCA DO-258A. `value` shall be one of the integers below.
+
+| Value | Error                                         |
+|------:|-----------------------------------------------|
+| `0`   | Application error                             |
+| `1`   | Duplicate message identification number       |
+| `2`   | Unrecognized message reference number         |
+| `3`   | End service with pending messages             |
+| `4`   | End service with no valid response            |
+| `5`   | Insufficient message storage capacity         |
+| `6`   | No available message identification number    |
+| `7`   | Commanded termination                         |
+| `8`   | Insufficient data                             |
+| `9`   | Unexpected data                               |
+| `10`  | Invalid data                                  |
+
+```json
+{"type": "error", "value": 7}  // Commanded termination
+```
+
+
 ## Beacon Code
 
 
 ### `beacon`
 
-Transponder beacon code. `value` shall be the 4-digit beacon code where each digit is between 0 and 7, inclusive.
+Transponder beacon code. `value` shall be a string of the four digits of the code, each between `0` and `7`, inclusive. It is a string so that leading zeros, as in `0412`, are kept.
 
 ```json
-{"type": "beacon", "value": 7500}
+{"type": "beacon", "value": "7500"}
 ```
 
 
@@ -257,11 +462,8 @@ Cardinal direction represented as an **enumeration**. `value` shall be an intege
 
 ### `pos-fix`
 
-:::caution[TODO]
-Confirm terminology surrounding waypoints and/or fixes.
-:::
-
-Position specified by a **waypoint fix**. `value` shall be the 5-letter ICAO waypoint identifier.
+Position specified by a **fix**: a named waypoint or other published point, following the `Fixname` of RTCA
+DO-258A. `value` shall be the fix's identifier, 1 to 5 characters.
 
 ```json
 {"type": "pos-fix", "value": "LENDY"}
@@ -288,7 +490,7 @@ Position specified by an **airport reference point**. `value` shall be the 4-let
 
 ### `pos-latlon`
 
-Position speciefied by a **WGS-84 latitude/longitude pair**. `lat` shall be the decimal representation of the latitude, with positive values representing latitudes in the Northern hemisphere, and negative values in the Southern. `lon` shall be the decimal representation of the longitude, with positive values representing longitudes in the Eastern hemisphere, and negative values in the Western.
+Position specified by a **WGS-84 latitude/longitude pair**. `lat` shall be the decimal representation of the latitude, with positive values representing latitudes in the Northern hemisphere, and negative values in the Southern. `lon` shall be the decimal representation of the longitude, with positive values representing longitudes in the Eastern hemisphere, and negative values in the Western.
 
 ```json
 {
@@ -296,6 +498,92 @@ Position speciefied by a **WGS-84 latitude/longitude pair**. `lat` shall be the 
     "value": {
         "lat": 40.6446,
         "lon": -73.7797
+    }
+}
+```
+
+
+### `pos-pbd`
+
+Position specified by a **place, bearing and distance**: the point at a given bearing and distance from a fix, following
+the `Placebearingdistance` of RTCA DO-258A. `value` shall be an object of:
+- `fix`, the identifier of the fix, navaid or airport the point is measured from, 1 to 5 characters;
+- `latlon`, optionally, the position of that fix, as an object of `lat` and `lon` as in [`pos-latlon`](#pos-latlon);
+- `bearing`, the bearing from the fix in degrees magnetic, an integer between 1 and 360, inclusive, as in
+  [`deg`](#deg); and
+- `distance`, the distance from the fix in tenths of a nautical mile, an integer between 0 and 9999, inclusive, as in
+  [`dist`](#dist).
+
+```json
+// 20 NM on the 090° radial of CRI
+{
+    "type": "pos-pbd",
+    "value": {
+        "fix": "CRI",
+        "bearing": 90,
+        "distance": 200
+    }
+}
+```
+
+
+### `pos-pbpb`
+
+Position specified by **two places and bearings**: the point where a bearing from one fix crosses a bearing from
+another, following the `Placebearingplacebearing` of RTCA DO-258A. `value` shall be an array of exactly two objects,
+each of:
+- `fix`, the identifier of the fix, 1 to 5 characters;
+- `latlon`, optionally, the position of the fix, as in [`pos-pbd`](#pos-pbd); and
+- `bearing`, the bearing from the fix in degrees magnetic, as in [`pos-pbd`](#pos-pbd).
+
+As in DO-258A, `pos-pbpb` is only used in the `elements` of a [route clearance](#route).
+
+```json
+// The intersection of the CRI 090° and JFK 180° radials
+{
+    "type": "pos-pbpb",
+    "value": [
+        { "fix": "CRI", "bearing": 90 },
+        { "fix": "JFK", "bearing": 180 }
+    ]
+}
+```
+
+
+## Position Report
+
+
+### `position-report`
+
+A **position report**, as defined in section 4.11.2 of ICAO Doc 4444, used by `DM48 POSITION REPORT`. `value` shall be
+an object of:
+
+| Key               | Required | Type                                                              | Description                                                                 |
+|-------------------|----------|-------------------------------------------------------------------|-----------------------------------------------------------------------------|
+| `position`        | Yes      | [`pos-fix`](#pos-fix), [`pos-navaid`](#pos-navaid), [`pos-airport`](#pos-airport), [`pos-latlon`](#pos-latlon) or [`pos-pbd`](#pos-pbd) | The position being reported, usually the waypoint just passed.              |
+| `time`            | Yes      | [`time`](#time)                                                   | The time over `position`.                                                   |
+| `altitude`        | Yes      | An [altitude](#altitude) type                                     | The current level, or the level being passed if climbing or descending.     |
+| `clearedAltitude` | No       | An [altitude](#altitude) type                                     | The cleared level. Shall be included if the aircraft is not maintaining it. |
+| `next`            | No       | Object of `position` and `time`                                   | The next position, and the estimated time over it.                          |
+| `ensuing`         | No       | A position type, as for `position`                                | The significant point after `next`.                                         |
+| `speed`           | No       | [`spd-kts`](#spd-kts) or [`spd-mach`](#spd-mach)                  | The assigned speed. Shall be included if ATC has assigned a speed.          |
+
+The aircraft identification is not part of the report, as it is carried in the envelope's `aircraft` field. Doc 4444
+allows `next` and `ensuing` to be left out where regional agreements say so.
+
+```json
+{
+    "type": "position-report",
+    "value": {
+        "position": { "type": "pos-fix", "value": "NATAL" },
+        "time": { "type": "time", "value": "1430" },
+        "altitude": { "type": "alt-fl", "value": 360 },
+        "next": {
+            "position": { "type": "pos-latlon", "value": { "lat": 55.0, "lon": -20.0 } },
+            "time": { "type": "time", "value": "1453" }
+        },
+        "ensuing": { "type": "pos-latlon", "value": { "lat": 54.0, "lon": -30.0 } },
+        "speed": { "type": "spd-mach", "value": 82 }
     }
 }
 ```

@@ -3,3 +3,96 @@ title: Tips for Network Developers
 sidebar:
     label: Networks
 ---
+
+This guide is for developers of flight simulation networks, who add an FSDLP provider client to their pilot client so
+that aircraft can exchange data link messages with the network's controllers. The specification pages are normative;
+this guide is not.
+
+## What you are building
+
+Your pilot client runs on the pilot's machine as a provider client of type `network`. It usually supports:
+
+- **`atc`**: logon, CPDLC, departure and oceanic clearances, ATIS and ADS-C. A `network` provider client has priority
+  for it.
+- **`weather`**: METAR and TAF. A `network` provider client has priority for it too.
+- **`company`**, optionally: relaying messages between the aircraft and virtual airlines. A virtual airline's own
+  provider client has priority over you, so expect to lose `company` when one is running.
+
+Your pilot client is the bridge. It turns the aircraft's FSDLP messages into whatever your network uses between pilots
+and controllers, and back. The specification only covers the side facing the aircraft.
+
+## Setting up
+
+1. **Listen** on `127.0.0.1`, on the first free port from `60860` to `60867`. Never on a public interface.
+2. **Answer `GET /`** with `"type": "network"` and the features you support. See
+   [identification](/spec/discovery#identification).
+3. **Accept the WebSocket** on `/` with the `fsdlp` subprotocol, and wait for the
+   [`features`](/spec/transport#features) control message. Only send uplinks for the features it lists.
+
+## Stations and addresses
+
+Your controllers need [logon codes](/spec/transport#logon-codes): 1 to 8 characters, `A`–`Z` and `0`–`9`, unique on
+your network while the station is online. Four characters are best, because many avionics only accept four. You can
+assign them, or let controllers choose them. Your pilot client maps codes to stations.
+
+Pilots need to know the codes. Real avionics have no list of stations to pick from: the pilot reads the code from a
+chart or a controller's instruction and types it in, so aircraft won't ask you which stations are online. Show the logon
+codes of online stations in your pilot client instead, for example next to each controller in its list of ATC.
+
+The [`airport` address](/spec/transport#the-airport-address) is for departure clearance and ATIS requests. Decide which
+station answers for an airport, including when a higher station covers it because clearance delivery or tower isn't
+online. If no station answers for the airport, reply with a Flight System Message that tells the pilot to revert to
+voice.
+
+## Logon and CPDLC
+
+- **Logon.** Answer an `FN_CON` with an `FN_AK`. If the code is unknown, reply from that code with reason `5`. You may
+  answer a general code from the station that actually serves the aircraft.
+- **Connections.** Your controller's client sends the connection request (`CR1`) and the `END SERVICE`. Logon
+  forwarding between stations happens entirely on your network. See [logon forwarding](/spec/acars/afn#logon-forwarding).
+- **Current data authority.** The aircraft sends `DM99` when your station becomes its CDA. Your controller client may
+  use it to show that the connection is active, or wait for the next downlink instead.
+- **Message numbers.** `min` and `mrn` are numbered per station, and `inReplyTo` refers to envelope `id`s on the
+  connection. Keep a map between the two if your network uses its own message ids.
+
+## When things go away
+
+These cases are much more common on a network than in real life, so handle them carefully:
+
+- **A controller disconnects.** Send a `DR1` and an ADS-C `cancel-all` from their station, for each aircraft connected
+  to it. Otherwise the aircraft keeps the station as its current data authority and rejects everyone else. See
+  [unit offline](/spec/cpdlc/connections#unit-offline).
+- **The aircraft's WebSocket closes.** Treat the aircraft as logged off from every station, and tell the controllers.
+- **The pilot logs off.** The aircraft sends a `DR1` with error `7` to each connected station. Pass it on.
+
+See [ending a logon](/spec/acars/afn#ending-a-logon) for the full list.
+
+If a downlink is addressed to a station or airline you can't reach, send an
+[`undeliverable`](/spec/transport#undeliverable) control message, unless the label has its own failure reply.
+
+## ATIS and weather
+
+ATIS replies come from the `airport` address, not from a station, so you can serve them from a data feed as well as from
+a controller's ATIS. Answer each request once, with the arrival or departure ATIS. If the airport has a single ATIS,
+send it for both.
+
+For weather, answer each `5U` with exactly one `2U`, leaving out reports you don't have.
+
+## Relaying company messages
+
+If you support `company`, the aircraft sends you OOOI and ETA reports and free text addressed to the `company` address. The
+address has no airline in it: decide which virtual airline gets the message, usually from the pilot's settings in your
+client. Two virtual airlines flying as the same real airline must stay separate. See
+[the company address](/spec/transport#the-company-address).
+
+How you pass messages to virtual airlines, for example by webhook, is up to you.
+
+## Checklist
+
+- [ ] Listens only on `127.0.0.1`, and reports `"type": "network"`.
+- [ ] Waits for `features`, and only sends uplinks for the listed features.
+- [ ] Gives every station a logon code, and resolves `airport` addresses, including top-down cover.
+- [ ] Replies to unknown logon codes with `FN_AK` reason `5`, and to unserved airports with an FSM.
+- [ ] Sends `DR1` and `cancel-all` when a controller disconnects.
+- [ ] Sends `undeliverable` for downlinks it can't deliver.
+- [ ] Logs the aircraft off everywhere when its WebSocket closes.

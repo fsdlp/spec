@@ -1,0 +1,83 @@
+---
+title: Weather
+---
+
+The aircraft can request the current METAR and TAF for one or more airports. The exchange has two messages: the
+aircraft requests the weather (5U) and the provider client sends it (2U). Both are sent to and from the `company`
+address.
+
+Weather has its own [feature](/spec/discovery#features), `weather`, so that a network can supply weather even when a
+virtual airline's provider client handles the aircraft's `company` messages.
+
+The weather request is label `5U` in ARINC 620, where its content is free text that the airline's system interprets.
+FSDLP gives it structured fields instead. ARINC 620 assigns no label to the reply, so FSDLP defines `2U` for it.
+
+## 5U: Weather Request
+
+| Key        | Required | Description                                                  |
+|------------|----------|--------------------------------------------------------------|
+| `airports` | Yes      | ICAO codes of the airports, at least one.                    |
+| `reports`  | Yes      | The kinds of report wanted, at least one: `METAR`, `TAF`.    |
+
+The request asks for every kind of report in `reports`, for every airport in `airports`.
+
+```json collapse={3-5}
+{
+    "label": "5U",
+    "id": 22,
+    "timestamp": "2026-12-15T14:10:00Z",
+    "aircraft": { "flight": "DAL104" },
+    "from": { "type": "aircraft" },
+    "to": { "type": "company" },
+    "data": {
+        "airports": ["KBOS", "KJFK"],
+        "reports": ["METAR", "TAF"]
+    }
+}
+```
+
+## 2U: Weather Report
+
+The reply to a weather request. The provider client shall send exactly one `2U` for each `5U` it receives, with
+`inReplyTo` set to the `id` of the `5U` ([replies](/spec/transport#replies)).
+
+| Key         | Required | Description                                                                 |
+|-------------|----------|-----------------------------------------------------------------------------|
+| `reports`   | Yes      | The reports, each with its `airport`, `type` (`METAR` or `TAF`) and `text`. |
+
+`text` is the report exactly as published, without its `METAR` or `TAF` prefix. A report that is not available, for
+example a TAF for an airport that issues none, is left out of `reports`. If no report is available, `reports` is an
+empty array.
+
+```json collapse={3-5}
+{
+    "label": "2U",
+    "id": 40,
+    "timestamp": "2026-12-15T14:10:01Z",
+    "aircraft": { "flight": "DAL104" },
+    "from": { "type": "company" },
+    "to": { "type": "aircraft" },
+    "inReplyTo": 22,
+    "data": {
+        "reports": [
+            {
+                "airport": "KBOS",
+                "type": "METAR",
+                "text": "KBOS 151354Z 28012KT 10SM FEW045 03/M08 A3002"
+            },
+            {
+                "airport": "KBOS",
+                "type": "TAF",
+                "text": "KBOS 151130Z 1512/1618 28012KT P6SM FEW045"
+            },
+            {
+                "airport": "KJFK",
+                "type": "METAR",
+                "text": "KJFK 151351Z 29010KT 10SM SCT050 05/M06 A3004"
+            }
+        ]
+    }
+}
+```
+
+In this example no TAF was available for KJFK, so it is left out.

@@ -2,26 +2,180 @@
 title: Transport
 ---
 
-import { Tabs, TabItem } from '@astrojs/starlight/components';
+Once a provider client is [discovered](/spec/discovery), the airborne client opens a WebSocket connection to it on the
+root path `/` and keeps it open to exchange data link messages. All messages, including CPDLC, are sent over this one
+connection as ACARS messages.
 
+```http
+GET / HTTP/1.1
+Upgrade: websocket
+Connection: Upgrade
+Sec-WebSocket-Protocol: fsdlp
+```
 
-Once a provider service is discovered by an airborne client, a WebSocket connection is maintained between the two to exchange data link messages. The provider client must expose two additional WebSocket endpoints, `/cpdlc` and `/acars`, for CPDLC and ACARS message exchange, respectively.
+A provider client shall reject an upgrade request that does not include `fsdlp` in `Sec-WebSocket-Protocol`.
 
-<Tabs>
-    <TabItem label="CPDLC">
-        ```http
-        GET /cpdlc HTTP/1.1
-        Upgrade: websocket
-        Connection: Upgrade
-        Sec-WebSocket-Protocol: fsdlp
-        ```
-    </TabItem>
-    <TabItem label="ACARS">
-        ```http
-        GET /acars HTTP/1.1
-        Upgrade: websocket
-        Connection: Upgrade
-        Sec-WebSocket-Protocol: fsdlp
-        ```
-    </TabItem>
-</Tabs>
+Every WebSocket message is a single JSON text frame containing either one [envelope](#envelope), which carries an
+ACARS message, or one [control message](#control-messages). Binary frames shall not be used.
+
+## Control messages
+
+A control message manages the connection itself and is not an ACARS message. It has a `control` field naming the kind
+of control message, instead of an envelope's `label`. A frame with a `label` is an envelope; a frame with a `control`
+field is a control message.
+
+### Features
+
+The `features` control message tells the provider client which [features](/spec/discovery#features) the airborne
+client has [chosen it for](/spec/discovery#provider-priority). It is only sent by the airborne client.
+
+```json
+{
+    "control": "features",
+    "features": ["atc", "weather"]
+}
+```
+
+- The airborne client shall send it as the first frame on the connection, and again whenever its choice of features
+  for the provider client changes. Each `features` message replaces the previous one.
+- `features` lists only features the provider client supports. It may be empty.
+- The provider client shall not send anything on the connection before it has received the first `features` message.
+- The provider client shall only send uplinks whose label belongs to a listed feature. When a feature is removed, it
+  shall stop sending that feature's uplinks at once. What it does with messages it is holding for the removed feature
+  is up to the provider client.
+- The airborne client shall ignore any uplink whose label belongs to a feature it has not chosen the provider client
+  for.
+
+### Undeliverable
+
+The `undeliverable` control message tells the airborne client that a downlink could not be delivered. It is only sent
+by the provider client, much as a real ACARS network reports a message it could not deliver, and avionics show it to
+the pilot in the same way.
+
+```json
+{
+    "control": "undeliverable",
+    "inReplyTo": 42,
+    "reason": "unknown"
+}
+```
+
+- `inReplyTo` is the `id` of the downlink that could not be delivered.
+- `reason` is `unknown` if the `to` address does not exist, for example a logon code that no unit uses, or
+  `unavailable` if it exists but cannot take the message, for example when no virtual airline is set up for the
+  `company` address.
+
+Where a label defines its own reply for a failed request, the provider client shall send that reply instead:
+
+- an `FN_AK` with reason `5` for an [AFN contact](/spec/acars/afn#fn_con-afn-contact) to an unknown logon code; and
+- a [Flight System Message](/spec/acars/fsm) for a departure clearance, oceanic clearance or ATIS request that no unit
+  can answer.
+
+## Envelope
+
+Every message, in both directions, is wrapped in the same envelope:
+
+```json {"1":2} {"2":3} {"3":4} {"4":5} {"5":6-7} {"6":8} {"7":9}
+{
+    "label": "BA",
+    "id": 1042,
+    "timestamp": "2026-12-15T12:40:00Z",
+    "aircraft": { "flight": "AWE121" },
+    "from": { "type": "aircraft" },
+    "to": { "type": "atc", "id": "KZLA" },
+    "inReplyTo": 87,
+    "data": {}
+}
+```
+
+1. `label` is the ACARS label of the message. It determines the shape of `data`. See the
+   [list of labels](/spec/acars#labels).
+2. `id` is a number chosen by the sender to identify the message, in logs and in [replies](#replies). It shall be
+   unique among the messages the sender has sent on the connection, and should increase by one with each message.
+3. `timestamp` is the time the message was sent, in UTC, as an
+   [ISO 8601](https://www.iso.org/iso-8601-date-and-time-format.html) date and time.
+4. `aircraft` identifies the aircraft the message was sent by or to. It contains the `flight` identification as filed
+   in the flight plan. It is present in every message, so that a message can be traced on its own in a log.
+5. `from` and `to` are the [addresses](#addresses) of the sender and the recipient. Both are present in every message.
+6. `inReplyTo` is the `id` of the message this message answers. It is present only in [replies](#replies).
+7. `data` is the content of the message, as defined for its label.
+
+An envelope field, or a field of `data`, that is optional and carries no value shall be omitted. It shall not be sent
+as an empty string or `null`. A client receiving a message shall treat an empty string or `null` in an optional field
+as if the field were absent.
+
+## Replies
+
+A message that answers another message is a **reply**, and shall carry the answered message's `id` in `inReplyTo`.
+Because each side numbers its own messages, `inReplyTo` always refers to a message the other side sent on the same
+connection. A message that answers no particular message, such as an OOOI report or an unsolicited free text, has no
+`inReplyTo`.
+
+Every label's page says which of its messages are replies, and to what. For example:
+
+- a departure clearance (`A3`) answers the request (`B3`), and its readback (`B4`) answers the clearance;
+- a [Flight System Message](/spec/acars/fsm) answers the downlink it is about;
+- an `FN_AK` answers the `FN_CON`;
+- a CPDLC response answers the uplink it responds to.
+
+A message may have several replies, for example a Flight System Message saying that a request is being processed,
+followed by the clearance itself.
+
+`inReplyTo` only links messages. Where an application has its own numbering, such as the `min` and `mrn` of
+[ATC Comms](/spec/acars/atc#message-numbers) or the contract numbers of [ADS-C](/spec/acars/ads), that numbering is
+used as well, and keeps its own meaning.
+
+## Addresses
+
+An address names one end of a message. It is an object with a `type` and, for some types, an `id`.
+
+| Type       | `id`                 | Meaning                                                                      |
+|------------|----------------------|------------------------------------------------------------------------------|
+| `aircraft` | None                 | The aircraft. The aircraft is identified by the envelope's `aircraft` field. |
+| `atc`      | A [logon code](#logon-codes) | An air traffic control unit.                                         |
+| `airport`  | An ICAO airport code | The ATC services of an airport. See [the airport address](#the-airport-address). |
+| `company`  | None                 | The airline the aircraft is flying for.                                      |
+
+Every downlink is sent `from` the `aircraft`, and every uplink is sent `to` it. The other end must match the
+[feature](/spec/discovery#features) of the label: an `atc` label is sent to or from an `atc` or `airport` address, as
+defined for the label, and a `company` or `weather` label to or from the `company` address.
+
+### Logon codes
+
+An ATC unit is identified by a logon code. The code is assigned by the network, or chosen by the controller, and only
+has to be unique within that network while the unit is online. It is not necessarily an ICAO code: on networks where
+stations are named after FAA location identifiers, such as `LAX_25_CTR`, no ICAO code would identify the station
+uniquely.
+
+A logon code shall be 1 to 8 characters long, using only `A`–`Z` and `0`–`9`. Networks should prefer codes of four
+characters, since many avionics only accept four characters on their logon page.
+
+The airborne client never needs to work out a logon code itself. It gets the code from one of these places:
+
+- the pilot, who enters it on the logon page;
+- the `from` address of an uplink;
+- the next data authority given in `UM160 NEXT DATA AUTHORITY`, or the next facility given in an
+  [AFN](/spec/acars/afn) contact advisory.
+
+The provider client maps logon codes to the network's stations.
+
+### The airport address
+
+Some requests are about an airport rather than a particular unit, and are sent before the aircraft knows which unit
+will answer: the [departure clearance](/spec/acars/dcl) and [ATIS](/spec/acars/atis) requests. These are sent to the
+`airport` address, whose `id` is the airport's four-letter ICAO code.
+
+The provider client decides which station, if any, handles the request. For example, a departure clearance may be
+given by clearance delivery, or by a tower, approach or centre station that covers the airport when clearance delivery
+is not online. A reply that comes from a unit is sent from that unit's `atc` address, and the aircraft sends any
+further messages of the exchange to that address.
+
+This follows the supplementary address of ARINC 622, which for these requests defaults to the airport's ICAO code.
+
+### The company address
+
+The `company` address has no `id`. The provider client decides which airline it stands for, usually from the pilot's
+settings in the provider client. The airborne client does not need to know the airline.
+
+This allows several virtual airlines that fly under the same real airline, such as two virtual airlines that both
+operate as Delta, to receive only their own pilots' messages.

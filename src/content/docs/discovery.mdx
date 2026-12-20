@@ -7,35 +7,60 @@ import { Steps } from '@astrojs/starlight/components';
 
 The key difference between FSDLP and prior solutions is its decentralized nature. Rather than a single entity federating communications between aircraft, air traffic units, and virtual airline operations centers, the responsibility is shared between all participants.
 
-To facilitate this, a method for service discovery is necessary, as an airborne client must know which provider clients are available and what capabilities they posess. A pre-determined port range of `60860—60867` is used to make port scanning easier for airborne clients.
+To facilitate this, a method for service discovery is necessary, as an airborne client must know which provider clients are available and what capabilities they possess. A pre-determined port range of `60860—60867` is used to make port scanning easier for airborne clients.
 
 :::note
-The port range above only allows for **up to eight clients** on a single machine. We believe this to be a sufficient quantity, as there are typically at most two at any given moment: a network and a virtual airline. A tigher range reduces the amount of work that clients must perform in order to complete a scan.
+The port range above only allows for **up to eight clients** on a single machine. We believe this to be a sufficient quantity, as there are typically at most two at any given moment: a network and a virtual airline. A tighter range reduces the amount of work that clients must perform in order to complete a scan.
 :::
 
 ## Identification
 
 The service discovery flow boils down to requesting identification details from a potential provider client on one of the pre-defined ports, and using that information to determine where to route downlink messages.
 
-Identification is performed over HTTP with the `/id` endpoint, over which provider clients will provide a JSON payload matching the schema provided below.
+Identification is performed with an HTTP `GET` request on the root path `/`, to which provider clients respond with a JSON payload matching the schema below. The same path also accepts the WebSocket upgrade described in [Transport](/spec/transport).
 
 ### Schema
 
-```json """" "[]" {"1":5} {"2":6} {"3":7}
+```json """" "[]" {"1":5} {"2":6} {"3":7} {"4":8}
 {
     "protocol": "fsdlp",
     "version": 1,
     "provider": {
         "name": "",
         "type": "",
-        "features": []
+        "features": [],
+        "airframeId": ""
     }
 }
 ```
 
 1. The `name` field shall be a brief identifier of the network, virtual airline, or other kind of provider. This information may be shown in virtual cockpits when prompting pilots to establish a data link connection.
-2. The `type` field shall be either `network` or `other` to indicate the kind of provider client. This determines which client has priority when using a feature that is supported by multiple clients, as networks will have priority in such cases ([learn more](/spec)).
-3. The `features` field shall be an array with with all features supported by the provider client. A list of features can be found on the [TODO](/spec) page. A provider client providing an empty features array may not receive any requests.
+2. The `type` field shall be either `network` or `other` to indicate the kind of provider client. This determines which client has priority when a feature is supported by multiple clients ([learn more](#provider-priority)).
+3. The `features` field shall be an array of the [features](#features) supported by the provider client. A provider client providing an empty features array will not receive any messages.
+4. The optional `airframeId` field is the 24-bit address the provider's network assigns to the pilot's aircraft, as six hexadecimal digits. It shall be unique among the aircraft on the network at the same time. For example, a network may use the pilot's member ID in hexadecimal: `12D687` for member 1234567. A provider client that doesn't know who is flying leaves it out. The airborne client reports it as the [airframe ID](/spec/acars/ads#airframe-id) in ADS-C.
+
+### Features
+
+A feature is a group of ACARS labels that a provider client handles. Every label belongs to exactly one feature.
+
+| Feature   | Messages                                                                                         | Typical provider          |
+|-----------|--------------------------------------------------------------------------------------------------|---------------------------|
+| `atc`     | Messages exchanged with air traffic control: AFN, ATC Comms (CPDLC), DCL, OCL, FSM, ATIS, ADS-C | A network                 |
+| `company` | Messages exchanged with the aircraft's airline: free text, OOOI and ETA reports                 | A virtual airline         |
+| `weather` | Weather requests and reports                                                                     | A network                 |
+
+The [ACARS overview](/spec/acars#labels) lists the feature of each label.
+
+### Provider priority
+
+An airborne client sends the messages of each feature to a single provider client. When more than one provider client supports a feature, the airborne client shall choose one as follows:
+
+- For `atc`, a provider client of type `network` has priority over one of type `other`.
+- For `weather`, a provider client of type `network` has priority over one of type `other`.
+- For `company`, a provider client of type `other` has priority over one of type `network`. A virtual airline running its own provider client is chosen over a network relaying company messages on its behalf.
+- If more than one provider client of the preferred type supports the feature, the one on the lowest port has priority.
+
+A network provider client may support `company` by relaying company messages to virtual airlines over the network. How it does so, for example with webhooks, is outside the scope of this specification.
 
 
 ## Provider Clients
@@ -43,10 +68,10 @@ Identification is performed over HTTP with the `/id` endpoint, over which provid
 Provider clients shall bind to local address `127.0.0.1` on any available port in the range `60860—60867`, inclusive. Once bound, the following identification flow must be satisfied:
 
 <Steps>
-1. Provider client receives HTTP `GET` request on `/id`:
+1. Provider client receives HTTP `GET` request on `/`:
 
     ```http
-    GET /id HTTP/1.1
+    GET / HTTP/1.1
     ```
 
 2. Provider client responds with the below JSON payload, for example
@@ -56,9 +81,10 @@ Provider clients shall bind to local address `127.0.0.1` on any available port i
         "protocol": "fsdlp",
         "version": 1,
         "provider": {
-            "name": "VASTSIM",
+            "name": "VATSIM",
             "type": "network",
-            "features": ["a", "b", "c"]
+            "features": ["atc", "company", "weather"],
+            "airframeId": "12D687"
         }
     }
     ```
@@ -71,4 +97,30 @@ While not necessarily a focus of this protocol, this method does allow provider 
 
 ## Airborne Clients
 
-TODO
+An airborne client discovers provider clients as follows:
+
+<Steps>
+1. Send an HTTP `GET` request on `/` to each port in the range `60860—60867` on `127.0.0.1`. Ports that refuse the connection, or whose response is not a JSON payload with `protocol` set to `fsdlp`, are ignored.
+
+2. For each feature, choose a provider client according to [provider priority](#provider-priority).
+
+3. Open a [WebSocket connection](/spec/transport) to each chosen provider client, and send it a
+   [`features`](/spec/transport#features) control message listing the features it was chosen for.
+</Steps>
+
+### Changing providers
+
+An airborne client may repeat the scan at any time, for example to find a provider client that was started after the aircraft. If a chosen provider client closes its connection, the airborne client should scan again before choosing another provider client for its features.
+
+When a scan changes which provider client is chosen for a feature, the airborne client moves the feature without
+closing any connection: it sends a new [`features`](/spec/transport#features) control message to each provider client
+whose features have changed, and opens a connection to a newly chosen provider client if it has none.
+
+- `company` and `weather` may be moved at any time. For example, when the pilot starts a virtual airline's provider
+  client after the network's, `company` moves to the virtual airline.
+- `atc` shall not be moved away from a provider client while the aircraft has a [logon](/spec/acars/afn) with any unit
+  through it, because the logons, CPDLC connections, and ADS-C connections cannot move with it. The airborne client
+  moves `atc` once every logon has [ended](/spec/acars/afn#ending-a-logon).
+
+A provider client that is left with no features may stay connected. The airborne client may close the connection once
+no logon depends on it.

@@ -3,3 +3,133 @@ title: Tips for Aircraft Developers
 sidebar:
     label: Aircraft
 ---
+
+This guide is for developers of aircraft avionics: the **airborne client**. It walks through what to build, in a
+sensible order, and points to the parts of the specification that matter most. The specification pages are normative;
+this guide is not.
+
+## What you are building
+
+Your avionics talk to one or more provider clients running on the same machine, such as a network's pilot client and a
+virtual airline's client. You never talk to ATC or an airline directly: the provider client relays your messages.
+
+Every message is an ACARS message, identified by its label, so your ATC and company pages can sit on top of one message
+layer.
+
+## Suggested order
+
+You don't need everything at once. A useful order is:
+
+1. **Discovery and transport.** Without these, nothing else works.
+2. **Company messages:** [OOOI](/spec/acars/oooi), [ETA](/spec/acars/eta), [free text](/spec/acars/text) and
+   [weather](/spec/acars/weather). These are simple, one message each way, and let you test your message layer.
+3. **Clearances and ATIS:** [DCL](/spec/acars/dcl), [OCL](/spec/acars/ocl), [ATIS](/spec/acars/atis) and the
+   [Flight System Message](/spec/acars/fsm). These need no logon.
+4. **Logon and CPDLC:** [AFN](/spec/acars/afn), [ATC Comms](/spec/acars/atc) and
+   [connections](/spec/cpdlc/connections).
+5. **ADS-C:** [ADS-C](/spec/acars/ads). Optional. If you don't support it, leave `ads` out of your logon.
+
+## Discovery
+
+Scan ports `60860` to `60867` on `127.0.0.1` with `GET /`, and keep the ones that answer with `"protocol": "fsdlp"`.
+Then choose one provider client for each [feature](/spec/discovery#features), following
+[provider priority](/spec/discovery#provider-priority).
+
+**Scan more than once.** Pilots usually start the simulator first, then the network's pilot client and the virtual
+airline's client. Repeat the scan every so often, and move features as providers appear, as described in
+[changing providers](/spec/discovery#changing-providers). Remember that `atc` must not move while you have a logon.
+
+## Connecting
+
+Open one WebSocket to each chosen provider client, on `/`, with the `fsdlp` subprotocol. HTML and JavaScript avionics
+can pass the subprotocol as the second argument of `new WebSocket(url, "fsdlp")`.
+
+The first frame you send must be the [`features`](/spec/transport#features) control message, listing what you chose
+this provider client for. Send it again whenever that choice changes. The provider client sends nothing until it has
+received it.
+
+## Sending and receiving messages
+
+Every ACARS message goes in the [envelope](/spec/transport#envelope). A few things are easy to get wrong:
+
+- **`id`** is your own counter, per connection. Start at 1 and add one for each message.
+- **`inReplyTo`** goes on every [reply](/spec/transport#replies): a readback, a CPDLC response, an `FN_RESP`. Use it to
+  match the provider's replies to your requests too. Don't match by label or address.
+- **Optional fields** are left out, never sent as `""` or `null`. Treat an incoming `""` or `null` as absent.
+- **Show undeliverable messages.** If the provider client can't deliver a downlink, it sends an
+  [`undeliverable`](/spec/transport#undeliverable) control message. Tell the pilot, as real avionics do.
+- **Ignore uplinks** whose label belongs to a feature you didn't choose that provider client for.
+- **Value encodings** are shared across messages: squawks are strings (`"0412"`), frequencies are integers in kHz,
+  planned times are `"hhmm"`, and recorded times are ISO 8601. See [value encodings](/spec/acars#value-encodings).
+
+## Clearances and ATIS
+
+Departure clearance and ATIS requests go to the [`airport` address](/spec/transport#the-airport-address), because you
+don't know which station will answer. The clearance comes back from the station that issued it, and the readback goes to
+that station. Oceanic clearance requests go to the oceanic centre's logon code, which the pilot enters.
+
+Be ready for a [Flight System Message](/spec/acars/fsm) at any point: instead of a clearance, after a readback to
+confirm it, or to tell the pilot to revert to voice. Show it to the pilot, matched to the request by `inReplyTo`.
+
+## Logon and CPDLC
+
+The flow is:
+
+1. The pilot enters a logon code. You send an `FN_CON` and start a 5-minute timer. You don't need to check first
+   whether the unit is online: if nobody uses the code, the provider client replies straight away with an `FN_AK`
+   with reason `5`.
+2. The unit replies with an `FN_AK`. Its `from` may differ from the code the pilot entered: use the `from` from now on.
+3. The unit sends a connection request (`CR1`). You accept it if you have no current data authority (CDA), or if it
+   comes from the next data authority (NDA). See [initiating connections](/spec/cpdlc/connections#initiating-connections).
+4. When a unit becomes your CDA, send it `DM99 CURRENT DATA AUTHORITY`. See
+   [current data authority message](/spec/cpdlc/connections#current-data-authority-message).
+5. Messages flow as `UP` and `DN`, numbered with `min` and `mrn` for each unit. See
+   [message numbers](/spec/acars/atc#message-numbers).
+
+A unit may also ask you to log on to the next unit yourself, with an `FN_CAD`. Do it without involving the pilot: reply
+with an `FN_RESP`, send an `FN_CON` to the `nextUnit`, and when its `FN_AK` comes, or your 5-minute timer runs out,
+report the outcome to the first unit with an `FN_COMP`. Both replies carry the `FN_CAD`'s `id` in `inReplyTo`. See
+[contact advisory](/spec/acars/afn#contact-advisory), and [active unit](/spec/acars/afn#active-unit) for the `active`
+flag of that `FN_CON`.
+
+Keep a small state machine for the CDA and the NDA, as the diagrams in [connections](/spec/cpdlc/connections) do. Test
+these cases in particular:
+
+- **A unit goes offline.** The provider client sends a `DR1` from it. If it was the CDA, clear the NDA too. See
+  [unit offline](/spec/cpdlc/connections#unit-offline).
+- **The pilot logs off,** or the flight number changes. Send a `DR1` with error `7` to every connected unit. See
+  [pilot logoff](/spec/cpdlc/connections#pilot-logoff).
+- **The WebSocket closes.** Every logon and connection is gone. See
+  [ending a logon](/spec/acars/afn#ending-a-logon).
+
+Parameters are typed, so read each one's `type` before its `value`. An altitude may be a flight level or feet, and a
+position may be a fix, a navaid or a latitude and longitude. See [parameters](/spec/cpdlc/parameters).
+
+## ADS-C
+
+ADS-C is only sent to units whose `FN_AK` accepted `ads`. If your aircraft cannot supply some report groups, for example
+meteorological data, reply with a [`non-compliance`](/spec/acars/ads#non-compliance) and send reports without them.
+Answer every request within 5 seconds.
+
+## Company messages
+
+- **OOOI** reports are sent once each, automatically. Choose triggers that suit your aircraft: doors and parking brake
+  for Out and In, weight on wheels for Off and On.
+- **ETA** reports may be sent whenever the crew asks, or automatically when the estimate changes. Send one with the
+  new destination after a diversion.
+- **Free text** goes both ways, up to 220 characters.
+- **Weather** requests can ask for several airports at once. Expect exactly one reply, without the reports that aren't
+  available.
+
+## Checklist
+
+- [ ] Scans repeatedly, and moves `company` and `weather` without reconnecting.
+- [ ] Sends `features` first on every connection.
+- [ ] Puts `inReplyTo` on every reply, and matches replies by it.
+- [ ] Leaves out empty optional fields.
+- [ ] Uses the `from` of an `FN_AK` or a clearance as the address for later messages.
+- [ ] Handles a `DR1` from the CDA, and drops all logons when the WebSocket closes.
+- [ ] Sends `DM99` to each new CDA.
+- [ ] Answers an `FN_CAD` with `FN_RESP`, logs on to the next unit, and reports it with `FN_COMP`.
+- [ ] Shows the pilot when a downlink is undeliverable.
+- [ ] Keeps leading zeros in squawks.

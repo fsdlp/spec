@@ -1,0 +1,55 @@
+---
+title: Free Text
+---
+
+Free text messages between the aircraft and its airline. `H1` is used in both directions: the airborne client sends
+it as a downlink to the `company` address, and the provider client sends it as an uplink from the `company` address.
+
+## H1: Free Text Terminal
+
+| Key    | Required | Description                                       |
+|--------|----------|---------------------------------------------------|
+| `text` | Yes      | The message, from 1 to 220 characters.            |
+
+`text` shall contain only printable ASCII characters and line breaks (`\n`). An airborne client may show the text in
+upper case if its display cannot show lower case.
+
+A downlink from the aircraft to its airline:
+
+```json collapse={3-5}
+{
+    "label": "H1",
+    "id": 31,
+    "timestamp": "2026-12-15T13:05:00Z",
+    "aircraft": { "flight": "DAL104" },
+    "from": { "type": "aircraft" },
+    "to": { "type": "company" },
+    "data": {
+        "text": "REQ GATE ASSIGNMENT KBOS"
+    }
+}
+```
+
+An uplink from the airline to the aircraft:
+
+```json collapse={3-5}
+{
+    "label": "H1",
+    "id": 18,
+    "timestamp": "2026-12-15T13:07:00Z",
+    "aircraft": { "flight": "DAL104" },
+    "from": { "type": "company" },
+    "to": { "type": "aircraft" },
+    "data": {
+        "text": "GATE B12\nGROUND POWER AVBL"
+    }
+}
+```
+
+:::note
+In ARINC 620, `H1` uplinks carry a two-character sub-label naming the device on the aircraft that should receive the
+message, such as `MD` for the FMC or `T1` for a cabin terminal. FSDLP does not use sub-labels: the airborne client
+decides where to show the message.
+
+The limit of 220 characters is the free-text limit of a single ACARS block in ARINC 620.
+:::

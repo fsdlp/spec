@@ -1,7 +1,7 @@
 import starlight from "@astrojs/starlight";
 import tailwindcss from "@tailwindcss/vite";
-import { defineConfig } from "astro/config";
 import mermaid from "astro-mermaid";
+import { defineConfig } from "astro/config";
 import rehypeExternalLinks from "rehype-external-links";
 import starlightLinksValidator from "starlight-links-validator";
 
@@ -31,19 +31,30 @@ export default defineConfig({
                         "discovery",
                         "transport",
                         {
-                            label: "CPDLC",
-                            items: [
-                                "cpdlc",
-                                "cpdlc/logon",
-                                "cpdlc/connections",
-                                "cpdlc/uplink",
-                                "cpdlc/downlink",
-                                "cpdlc/parameters",
-                            ],
-                        },
-                        {
                             label: "ACARS",
-                            items: ["acars"],
+                            items: [
+                                "acars",
+                                "acars/afn",
+                                "acars/atc",
+                                {
+                                    label: "CPDLC",
+                                    items: [
+                                        "cpdlc/connections",
+                                        "cpdlc/uplink",
+                                        "cpdlc/downlink",
+                                        "cpdlc/parameters",
+                                    ],
+                                },
+                                "acars/dcl",
+                                "acars/ocl",
+                                "acars/atis",
+                                "acars/fsm",
+                                "acars/ads",
+                                "acars/text",
+                                "acars/oooi",
+                                "acars/eta",
+                                "acars/weather",
+                            ],
                         },
                     ],
                 },

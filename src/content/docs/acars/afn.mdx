@@ -1,0 +1,334 @@
+---
+title: ATS Facilities Notification (AFN)
+---
+
+Before an aircraft can exchange [ATC Comms](/spec/acars/atc) (CPDLC) messages with an ATC unit, it must log on to that
+unit. FSDLP uses the **ATS Facilities Notification (AFN)** application of ARINC 622 for this. The aircraft introduces
+itself to the unit and tells it which ATS applications it supports, and the unit replies with whether the logon was
+accepted.
+
+All AFN messages are sent with label `B0` (downlink) or `A0` (uplink), with the envelope's `to` or `from` set to the
+[logon code](/spec/transport#logon-codes) of the ATC unit. Every AFN message has a `type`, which says which of the five
+AFN messages it is:
+
+| Type      | Label | Direction | Message                                                          |
+|-----------|-------|-----------|------------------------------------------------------------------|
+| `FN_CON`  | `B0`  | Downlink  | [AFN Contact](#fn_con-afn-contact): the logon request            |
+| `FN_AK`   | `A0`  | Uplink    | [AFN Acknowledge](#fn_ak-afn-acknowledge): the reply to a logon  |
+| `FN_CAD`  | `A0`  | Uplink    | [AFN Contact Advisory](#fn_cad-afn-contact-advisory): log on to another unit |
+| `FN_RESP` | `B0`  | Downlink  | [AFN Response](#fn_resp-afn-response): the reply to a contact advisory |
+| `FN_COMP` | `B0`  | Downlink  | [AFN Complete](#fn_comp-afn-complete): the outcome of a contact advisory |
+
+A provider client shall ignore ATC Comms messages from an aircraft that is not logged on to the addressed ATC unit.
+A logon lasts until one of the events in [ending a logon](#ending-a-logon).
+
+## Logging on
+
+An aircraft logs on to establish communication, for example:
+
+- when preparing for departure;
+- when entering an area where data link services are available from an area where they are not; or
+- when instructed by ATC, for example after a failed data link transfer.
+
+The pilot enters the unit's logon code on the logon page, and the airborne client sends an `FN_CON` to it. The unit
+replies with an `FN_AK`.
+
+```mermaid
+---
+config:
+    mirrorActors: false
+    showSequenceNumbers: true
+---
+sequenceDiagram
+    participant D as Aircraft
+    participant U as KUSA
+    D -->> U: AFN Contact (FN_CON)
+    U  ->> D: AFN Acknowledge (FN_AK)
+```
+
+If the airborne client receives no `FN_AK` within **5 minutes**, it shall show the pilot that the logon failed. This is
+timer ATST1 in ARINC 622.
+
+After a successful logon, the unit may [connect](/spec/cpdlc/connections) to the aircraft with a CPDLC connection
+request.
+
+### Logon forwarding
+
+When an aircraft moves from one unit's airspace to another's, the current unit can pass the logon on to the next unit
+itself, without the aircraft logging on again. It tells the aircraft which unit is next with
+`UM160 NEXT DATA AUTHORITY`, and then forwards the logon to that unit over the network. The next unit then sends the
+aircraft a connection request.
+
+```mermaid
+---
+config:
+    mirrorActors: false
+    showSequenceNumbers: true
+---
+sequenceDiagram
+    participant U1 as EDYY
+    participant D as Aircraft
+
+    note over D: CDA: EDYY<br/>NDA: ----
+    note over U1,D: Active Connection
+
+    U1  ->> D: UM160 — NEXT DATA AUTHORITY EKDK
+
+    create participant U2 as EKDK
+    U1  ->> U2: Logon Forwarding
+
+    note over D: CDA: EDYY<br/>NDA: EKDK
+
+    U2  ->> D: Connection Request (CR1)<br/>UM163 — EKDK
+    D  -->> U2: Connection Confirm (CC1)
+
+    note over U2,D: Inactive Connection
+```
+
+Logon forwarding happens entirely on the network side, so FSDLP places no requirements on how it is done. The next
+unit should check the forwarded logon against the flight plan as it would an [`FN_CON`](#fn_con-afn-contact).
+
+### Contact advisory
+
+Instead of forwarding the logon itself, a unit can ask the aircraft to log on to the next unit, with an `FN_CAD`. The
+aircraft accepts with an `FN_RESP`, logs on to the next unit, and then reports the outcome to the first unit with an
+`FN_COMP`.
+
+```mermaid
+---
+config:
+    mirrorActors: false
+    showSequenceNumbers: true
+---
+sequenceDiagram
+    participant U1 as KZOA
+    participant D as Aircraft
+
+    U1  ->> D: AFN Contact Advisory (FN_CAD)<br/>next: PHZH
+    D  -->> U1: AFN Response (FN_RESP)
+
+    create participant U2 as PHZH
+    D  -->> U2: AFN Contact (FN_CON)
+    U2  ->> D: AFN Acknowledge (FN_AK)
+
+    D  -->> U1: AFN Complete (FN_COMP)
+```
+
+While it is logging on to the next unit, the airborne client shall ignore further `FN_CAD` messages until it receives
+the `FN_AK` or its 5-minute timer expires.
+
+The airborne client shall also ignore an `FN_CAD` from a unit it is not logged on to. Only a unit with a logon can ask
+the aircraft to move on.
+
+The `FN_CON` sent because of an `FN_CAD` is built as for a logon the pilot makes: it carries the aircraft's current
+position and the flight's departure and destination airports, with the `active` flag described in
+[active unit](#active-unit). Like any other new logon, it clears the next data authority stored from
+`UM160 NEXT DATA AUTHORITY` ([ending a logon](#ending-a-logon)).
+
+The airborne client should accept every `FN_CAD` it does not ignore. It may decline one, with an `FN_RESP` whose
+`reason` is not `0`, for example `3` when it cannot take another logon. It then sends no `FN_CON` and no `FN_COMP`, and
+the unit that sent the `FN_CAD` is expected to contact the aircraft another way.
+
+The `FN_COMP` reports how the logon ended:
+
+- with the `reason` of the next unit's `FN_AK`, whether it accepted or refused the logon; or
+- with `reason` `5` if no `FN_AK` came within 5 minutes, or if the provider client answered the `FN_CON` with an
+  [`undeliverable`](/spec/transport#undeliverable) control message.
+
+If the logon ends before it has an outcome, because the WebSocket connection closed or the pilot logged off, no
+`FN_COMP` is sent.
+
+### Active unit
+
+Each logon has an `active` flag that marks the unit that controls the aircraft, or is about to.
+
+- An `FN_CON` sent because the pilot logged on shall have `active` set to `true`.
+- An `FN_CON` sent because of an `FN_CAD` shall have `active` set to `true` only if the `FN_CAD` had `active` set to
+  `true` **and** was sent by the active unit. Otherwise it shall be `false`.
+- When an `FN_AK` accepts an `FN_CON` that had `active` set to `true`, the unit that sent the `FN_AK` becomes the
+  active unit.
+
+A unit that expects to send the aircraft further `FN_CAD` messages keeps the active status by setting `active` to
+`false` in its `FN_CAD`. A unit that will have no further contact with the aircraft passes the active status on by
+setting it to `true`.
+
+## Ending a logon
+
+AFN has no logoff message. A logon with a unit ends when one of these happens:
+
+| Event                                                         | Logons that end | Messages                                                                                     |
+|---------------------------------------------------------------|-----------------|----------------------------------------------------------------------------------------------|
+| The WebSocket connection closes                               | All             | None. Both sides treat every connection as ended.                                            |
+| The pilot logs off from ATC data link                         | All             | The aircraft sends a CPDLC [disconnect](/spec/cpdlc/connections#pilot-logoff) and an ADS-C [`disconnect`](/spec/acars/ads#disconnect) with reason `2` on each connection. |
+| The aircraft's flight identification changes                  | All             | As when the pilot logs off.                                                                  |
+| The unit goes offline                                         | That unit's     | The provider client sends, from the unit, a CPDLC [disconnect](/spec/cpdlc/connections#unit-offline) and an ADS-C [`cancel-all`](/spec/acars/ads#cancel-all) on each connection the unit has. |
+
+A logon does not end when the unit ends its CPDLC connection with `UM161 END SERVICE`. The unit keeps any ADS-C
+contracts, and may send a new connection request later.
+
+A new logon to another unit does not end existing logons either, but the airborne client shall clear the next data
+authority it has stored from `UM160 NEXT DATA AUTHORITY`. This follows section 4.6.2.3 of RTCA DO-258A.
+
+## Reason codes
+
+`FN_AK`, `FN_RESP` and `FN_COMP` report their outcome with one of these reason codes:
+
+| Code | Meaning                                         |
+|------|-------------------------------------------------|
+| `0`  | Successful                                      |
+| `1`  | Protocol error                                  |
+| `2`  | Version mismatch                                |
+| `3`  | Maximum number of resources exceeded            |
+| `4`  | Could not match the flight to a flight plan     |
+| `5`  | Unknown                                         |
+
+## B0: ATS Facilities Notification
+
+### FN_CON: AFN Contact
+
+The logon request.
+
+| Key                  | Required | Description                                                                                 |
+|----------------------|----------|---------------------------------------------------------------------------------------------|
+| `type`               | Yes      | `FN_CON`                                                                                    |
+| `position`           | Yes      | Current position of the aircraft, as `lat` and `lon` in decimal degrees (WGS-84).           |
+| `active`             | Yes      | Whether the unit is to become the [active unit](#active-unit).                              |
+| `departureAirport`   | Yes      | ICAO code of the departure airport, as in field 13 of the flight plan.                      |
+| `destinationAirport` | Yes      | ICAO code of the destination airport, as in field 16 of the flight plan.                    |
+| `applications`       | Yes      | The ATS applications the aircraft supports: `atc` for [ATC Comms](/spec/acars/atc) (CPDLC), `ads` for [ADS-C](/spec/acars/ads). |
+
+The flight identification, which must match field 7 of the flight plan, is in the envelope's `aircraft` field.
+
+```json
+{
+    "label": "B0",
+    "id": 1,
+    "timestamp": "2026-12-15T12:40:00Z",
+    "aircraft": { "flight": "DAL104" },
+    "from": { "type": "aircraft" },
+    "to": { "type": "atc", "id": "KUSA" },
+    "data": {
+        "type": "FN_CON",
+        "position": { "lat": 25.7959, "lon": -80.2870 },
+        "active": true,
+        "departureAirport": "KMIA",
+        "destinationAirport": "KBOS",
+        "applications": ["atc", "ads"]
+    }
+}
+```
+
+:::note
+ARINC 622 matches a logon to a flight plan by flight identification and position. FSDLP also sends the departure and
+destination airports, because networks match logons to filed flight plans.
+:::
+
+### FN_RESP: AFN Response
+
+The reply to an [`FN_CAD`](#fn_cad-afn-contact-advisory). It is sent to the unit that sent the `FN_CAD`, with
+`inReplyTo` set to the `FN_CAD`'s `id`, and only says
+whether the aircraft will log on to the next unit, not whether that logon succeeded.
+
+| Key      | Required | Description                                                         |
+|----------|----------|---------------------------------------------------------------------|
+| `type`   | Yes      | `FN_RESP`                                                           |
+| `reason` | Yes      | A [reason code](#reason-codes). `0` means the aircraft will log on; any other means it declines. |
+
+```json
+{
+    "type": "FN_RESP",
+    "reason": 0
+}
+```
+
+### FN_COMP: AFN Complete
+
+The outcome of a logon made because of an `FN_CAD`. It is sent to the unit that sent the `FN_CAD`, with `inReplyTo`
+set to the `FN_CAD`'s `id`, and carries the
+reason code of the `FN_AK` that the next unit sent.
+
+| Key        | Required | Description                                                       |
+|------------|----------|-------------------------------------------------------------------|
+| `type`     | Yes      | `FN_COMP`                                                         |
+| `nextUnit` | Yes      | Logon code of the next unit: the `nextUnit` of the `FN_CAD`, even if the `FN_AK` came from another code. |
+| `reason`   | Yes      | The [reason code](#reason-codes) from the next unit's `FN_AK`, or `5` if none came (see [contact advisory](#contact-advisory)). |
+
+```json
+{
+    "type": "FN_COMP",
+    "nextUnit": "PHZH",
+    "reason": 0
+}
+```
+
+If `reason` is not `0`, the active unit has not changed, and the unit that sent the `FN_CAD` is expected to contact
+the aircraft another way.
+
+## A0: ATS Facilities Notification
+
+### FN_AK: AFN Acknowledge
+
+The reply to an `FN_CON`.
+
+| Key             | Required | Description                                                                                   |
+|-----------------|----------|-----------------------------------------------------------------------------------------------|
+| `type`          | Yes      | `FN_AK`                                                                                       |
+| `reason`        | Yes      | The overall [reason code](#reason-codes). `0` means the logon was accepted.                   |
+| `applications`  | No       | For each application in the `FN_CON`, its `name` and a `reason` code saying whether the unit supports it. |
+
+The envelope's `inReplyTo` is the `id` of the `FN_CON` being answered, and its `from` is the logon code the aircraft
+shall use for all further messages to the unit. That code may differ from the one the `FN_CON` was sent to. For
+example, a pilot may log on to a general code such as `KUSA`, and be answered by the code of the station that actually
+serves the aircraft. The airborne client matches the `FN_AK` to its `FN_CON` by `inReplyTo`, not by `from`.
+
+:::note
+ARINC 622 puts the logon code the `FN_CON` was sent to in the `FN_AK`, as the requested facility. FSDLP leaves it out,
+because `inReplyTo` identifies the `FN_CON`, and with it the code.
+:::
+
+```json
+{
+    "label": "A0",
+    "id": 1,
+    "timestamp": "2026-12-15T12:40:02Z",
+    "aircraft": { "flight": "DAL104" },
+    "from": { "type": "atc", "id": "KZMA" },
+    "to": { "type": "aircraft" },
+    "inReplyTo": 1,
+    "data": {
+        "type": "FN_AK",
+        "reason": 0,
+        "applications": [
+            { "name": "atc", "reason": 0 },
+            { "name": "ads", "reason": 2 }
+        ]
+    }
+}
+```
+
+In this example the logon is accepted, and the unit supports CPDLC but not ADS-C.
+
+If `reason` is `0` but `applications` is absent, the logon succeeded but none of the aircraft's applications are
+available from the unit.
+
+If no ATC unit with the requested logon code is online, the provider client shall reply with an `FN_AK` from the
+requested code, with `reason` set to `5`.
+
+### FN_CAD: AFN Contact Advisory
+
+Asks the aircraft to log on to another unit. The airborne client shall reply with an [`FN_RESP`](#fn_resp-afn-response),
+then send an `FN_CON` to `nextUnit`, then report the outcome with an [`FN_COMP`](#fn_comp-afn-complete).
+
+| Key        | Required | Description                                                                |
+|------------|----------|----------------------------------------------------------------------------|
+| `type`     | Yes      | `FN_CAD`                                                                   |
+| `nextUnit` | Yes      | Logon code of the unit to log on to.                                       |
+| `active`   | Yes      | Whether the active status passes to the next unit. See [active unit](#active-unit). |
+
+```json
+{
+    "type": "FN_CAD",
+    "nextUnit": "PHZH",
+    "active": true
+}
+```

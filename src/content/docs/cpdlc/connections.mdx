@@ -3,11 +3,11 @@ title: Connections
 ---
 
 
-Once an aircraft successfully logs onto the CPDLC network, it may begin initiating **connections** with ATSUs and exchange messages. A connection is a separate concept from DLIC, and is only possible once an aircraft is logged on.
+Once an aircraft has [logged on](/spec/acars/afn) to an ATC unit, the ATC unit may establish a **connection** with it, after which the two can exchange CPDLC messages. A connection is separate from the logon, and is only possible once the aircraft is logged on. All of the messages on this page are [ATC Comms](/spec/acars/atc) messages, sent with label `AA` (uplink) or `BA` (downlink).
 
 At any time the aircraft may have at most two connections: one active connection with the **Current Data Authority (CDA)**, and one inactive connection with the **Next Data Authority (NDA)**. Managing these connections is done with a combination of special message types and standard [uplink](/spec/cpdlc/uplink) and [downlink](/spec/cpdlc/downlink) messages. Please refer to the respective guides for more information on sending CPDLC messages.
 
-An aircraft shall only exchange messages with the CDA, except when sending [connection rejections](#reject) to unauthorized ATSUs. If an aircraft receives any CPDLC uplink from the NDA or another ATSU, it shall respond with `DM63 — NOT CURRENT DATA AUTHORITY`. The inactive connection with the NDA is only activated when the active connection with the CDA is [terminated](#terminating-connections), at which point the NDA automatically becomes the CDA.
+An aircraft shall only exchange messages with the CDA, except when sending [connection rejections](#reject) to unauthorized ATC units. If an aircraft receives any CPDLC uplink from the NDA or another ATC unit, it shall respond with `DM63 — NOT CURRENT DATA AUTHORITY`. The inactive connection with the NDA is only activated when the active connection with the CDA is [terminated](#terminating-connections), at which point the NDA automatically becomes the CDA.
 
 See the diagram below for an example illustrating these concepts:
 
@@ -43,7 +43,7 @@ sequenceDiagram
 
     note over U2,D: Inactive connection
 
-    U1  ->> D: UM161 — END SERVICE<br/>UM171 — CONTACT EKDK 136.485
+    U1  ->> D: UM161 — END SERVICE<br/>UM117 — CONTACT EKDK 136.485
 
     destroy U1
     D  -->> U1: Termination Confirm (DR1)
@@ -56,28 +56,31 @@ sequenceDiagram
 
 ## Initiating Connections
 
-Connections are always initiated by ATSUs, most often when an aircraft first logs onto the CPDLC network or when an existing logon is forwarded to another controller. It is up to the aircraft, however, to determine if the connection is accepted or not.
+Connections are always initiated by ATC units, most often when an aircraft first logs on or when an existing logon is forwarded to another controller. It is up to the aircraft, however, to determine if the connection is accepted or not.
 
-Upon reciving a connection request, the following logic is used to determine whether the connection is accepted or rejected:
+Upon receiving a connection request, the following logic is used to determine whether the connection is accepted or rejected:
 
 1. If the aircraft **does not** have a CDA, it shall:
-    1. respond to the request with a [connection confirm](#confirm) message; and
-    2. establish the new connection as the CDA.
-2. If the aircraft has a CDA and the requesting ATSU is designated as the NDA, it shall:
+    1. respond to the request with a [connection confirm](#confirm) message;
+    2. establish the new connection as the CDA; and
+    3. send the new CDA [`DM99`](#current-data-authority-message).
+2. If the aircraft has a CDA and the requesting ATC unit is designated as the NDA, it shall:
     1. respond to the request with a [connection confirm](#confirm) message; and
     2. establish the new connection, but keep it inactive until the active connection is terminated.
-3. If the aircraft has a CDA and the requesting ATSU is **not** designated as the NDA, it shall:
+3. If the aircraft has a CDA and the requesting ATC unit is **not** designated as the NDA, it shall:
     1. respond with a [connection reject](#reject) message.
 
-:::tip[Request for Comments]
-In real-world operations, ATN B1 equipped aircraft will send `DM99 — CURRENT DATA AUTHORITY` upon establishing an ATSU as the CDA. FANS 1/A equipped aircraft do not have this automatic functionality, and ATSUs are expected to wait for the first downlink message to confirm that a connection is active.
+### Current data authority message
 
-The examples presented on this website currently use `DM99`, but there is a question of whether or not aircraft should be required to send it and whether or not ATSUs should be using it as an indicator of an active connection.
+Whenever a unit becomes the CDA, the aircraft shall send it `DM99 — CURRENT DATA AUTHORITY` as a standard downlink
+(`DN`). This happens when a connection request is accepted with no CDA, and when the NDA is promoted after a
+termination.
 
-One approach, which appears relatively straightforward yet customizable for different regions, is to require aircraft to send `DM99` upon establishing a CDA, and allow FIRs to determine if their controller client will listen out for the message or ignore the message and wait for another downlink.
-:::
+`DM99` comes from ATN B1. FANS 1/A aircraft don't send it, and units wait for the first downlink instead. FSDLP
+requires it, so that every unit can tell when a connection has become active. Whether a unit's controller client
+waits for `DM99`, or ignores it and waits for another downlink, is up to the unit.
 
-Below is an example of two ATSUs attempting to initiate a connection to an aircraft, only one of which is allowed by the aircraft:
+Below is an example of two ATC units attempting to initiate a connection to an aircraft, only one of which is allowed by the aircraft:
 
 ```mermaid
 ---
@@ -109,83 +112,98 @@ The connection from `EDYY` is immediately accepted because the aircraft does not
 
 ### Request
 
-A connection request message is sent by an ATSU to an aircraft to establish itself as the CDA. The aircraft must be logged onto the CPDLC network before this request is sent. Airborne clients that have not yet logged on shall ignore any incoming connection requests.
+A connection request message is sent by an ATC unit to an aircraft to establish itself as the CDA. The aircraft must be logged on to the ATC unit before this request is sent. Airborne clients that have not yet logged on shall ignore any incoming connection requests.
 
-A connection request message shall have a type of `CR1` and shall include `UM163 — [ICAO facility designation]` as the sole message element. See below for an example:
+A connection request message shall have a type of `CR1` and shall include `UM163 — [logon code]`, identifying the requesting ATC unit, as the sole message element. See below for an example:
 
-```json ""CR1"" collapse={8-9, 11-12}
+```json ""CR1"" collapse={3-5}
 {
-    "method": "CPDLC",
-    "payload": {
+    "label": "AA",
+    "id": 1,
+    "timestamp": "2026-12-15T12:40:00Z",
+    "aircraft": { "flight": "AWE121" },
+    "from": { "type": "atc", "id": "EDYY" },
+    "to": { "type": "aircraft" },
+    "data": {
         "type": "CR1",
         "elements": [
-            { "id": "UM163", "parameters": [{ "type": "facility", "ident": "EDYY" }] }
+            { "id": "UM163", "parameters": [{ "type": "logon", "value": "EDYY" }] }
         ],
-        "min": 0,
-        "mrn": null
-    },
-    "station": "EKDK",
-    "timestamp": 1757825970
+        "min": 0
+    }
 }
 ```
 
 
 ### Confirm
 
-A connection confirmation message is sent by an aircraft to an ATSU to accept an incoming connection request. This will establish an active connection if the ATSU automatically becomes the CDA, or an inactive connection if the ATSU is the designated NDA.
+A connection confirmation message is sent by an aircraft to an ATC unit to accept an incoming connection request. This will establish an active connection if the ATC unit automatically becomes the CDA, or an inactive connection if the ATC unit is the designated NDA.
 
 A connection confirmation message shall have a type of `CC1` and shall not have any message elements. See below for an example:
 
-```json ""CC1"" collapse={6-7, 9-10}
+```json ""CC1"" collapse={3-5}
 {
-    "method": "CPDLC",
-    "payload": {
+    "label": "BA",
+    "id": 1,
+    "timestamp": "2026-12-15T12:40:00Z",
+    "aircraft": { "flight": "AWE121" },
+    "from": { "type": "aircraft" },
+    "to": { "type": "atc", "id": "EDYY" },
+    "inReplyTo": 1,
+    "data": {
         "type": "CC1",
         "elements": [],
         "min": 0,
         "mrn": 0
-    },
-    "station": "EKDK",
-    "timestamp": 1757825970
+    }
 }
 ```
 
 ### Reject
 
-A connection rejection message is sent by an aircraft to an ATSU to reject an incoming connection request. An aircraft may reject a connection for any reason, but most often it occurs when the aircraft already has a CDA and the requesting ATSU is not designated as the NDA.
+A connection rejection message is sent by an aircraft to an ATC unit to reject an incoming connection request. An aircraft may reject a connection for any reason, but most often it occurs when the aircraft already has a CDA and the requesting ATC unit is not designated as the NDA.
 
 A connection rejection message shall have a type of `DR1` and may optionally include `DM107 — NOT AUTHORIZED NEXT DATA AUTHORITY` as the sole message element. See below for an example:
 
-```json ""DR1"" collapse={8-9, 11-12}
+```json ""DR1"" collapse={3-5}
 {
-    "method": "CPDLC",
-    "payload": {
+    "label": "BA",
+    "id": 1,
+    "timestamp": "2026-12-15T12:40:00Z",
+    "aircraft": { "flight": "AWE121" },
+    "from": { "type": "aircraft" },
+    "to": { "type": "atc", "id": "EPWW" },
+    "inReplyTo": 1,
+    "data": {
         "type": "DR1",
         "elements": [
             { "id": "DM107", "parameters": [] }
         ],
         "min": 0,
         "mrn": 0
-    },
-    "station": "EKDK",
-    "timestamp": 1757825970
+    }
 }
 ```
 
 ## Terminating Connections
 
-Similar to initiating connections, terminating connections is always done by ATSUs, most often when an aircraft leaves the controller's sector. It is once again up to the aircraft to determine whether or not the termination is accepted or not.
+Similar to initiating connections, terminating connections is normally done by ATC units, most often when an aircraft leaves the controller's sector. It is once again up to the aircraft to determine whether or not the termination is accepted or not. The aircraft only ends connections on its own when the pilot logs off, and a connection also ends when its ATC unit goes offline; see [disconnects](#disconnects).
 
-Upon reciving a termination request, the following logic is used to determine whether the termination is accepted or rejected:
+Upon receiving a termination request, the following logic is used to determine whether the termination is accepted or rejected:
 
-1. If the termination request **does not** require a response (i.e. it does not include `UM117` or `UM120`), the aircraft shall:
+1. If the termination request **does not** require a response (i.e. it is `UM161` on its own), the aircraft shall:
     1. respond to the request with a [termination confirm](#confirm-1) message; and
-    2. promote the NDA, if one exists, to be the CDA.
-2. If the termination request **does** require a response and the pilot responts with `DM0 WILCO`, the aircraft shall:
+    2. promote the NDA, if one exists, to be the CDA, and send it [`DM99`](#current-data-authority-message).
+2. If the termination request **does** require a response and the pilot responds with `DM0 WILCO`, the aircraft shall:
     1. respond to the request with a [termination confirm](#confirm-1) message; and
-    2. promote the NDA, if one exists, to be the CDA.
-3. If the termination request **does** require a response and the pilot responts with `DM1 UNABLE`, the aircraft shall:
+    2. promote the NDA, if one exists, to be the CDA, and send it [`DM99`](#current-data-authority-message).
+3. If the termination request **does** require a response and the pilot responds with `DM1 UNABLE`, the aircraft shall:
     1. respond to the request with a [termination reject](#reject-1) message.
+4. If `UM161` is one element of a [multi-element message](/spec/acars/atc#multi-element-messages) that cannot be
+   answered with `DM0 WILCO` (its response attribute is not `W/U`), the aircraft shall discard the message and send a
+   `DR1` with `DM62 — ERROR [error information]`, error `4` (end service with no valid response), on every
+   connection, as in section 4.6.2.2.2 of RTCA DO-258A. An ATC unit can use this to end connections abnormally, for
+   example by sending `UM161` with `UM159 — ERROR [error information]` and error `7` (commanded termination).
 
 Below is an example of a successful termination with an NDA that eventually becomes the CDA:
 
@@ -208,81 +226,161 @@ sequenceDiagram
     destroy U1
     D  -->> U1: Termination Confirm (DR1)
 
-
     note over D: CDA: EKDK<br/>NDA: ----
     note over U2,D: Active connection
+
+    D  -->> U2: DM99 — CURRENT DATA AUTHORITY
 ```
 
 ### Request
 
-A termination request message is sent by an ATSU to an aircraft to begin tearing down an active CPDLC connection.
+A termination request message is sent by an ATC unit to an aircraft to begin tearing down an active CPDLC connection.
 
 A termination request message shall have a type of `UP` (standard uplink message), and must include `UM161 — END SERVICE` as a message element. The termination request may also optionally include one of `UM117 — CONTACT [unit name] [frequency]` or `UM120 — MONITOR [unit name] [frequency]`. See below for an example:
 
-```json ""UP"" collapse={15-16, 18-19}
+```json ""UP"" collapse={3-5}
 {
-    "method": "CPDLC",
-    "payload": {
+    "label": "AA",
+    "id": 1,
+    "timestamp": "2026-12-15T12:40:00Z",
+    "aircraft": { "flight": "AWE121" },
+    "from": { "type": "atc", "id": "EDYY" },
+    "to": { "type": "aircraft" },
+    "data": {
         "type": "UP",
         "elements": [
             { "id": "UM161", "parameters": [] },
             {
                 "id": "UM117",
                 "parameters": [
-                    { "type": "unit", "ident": "EKDK", "name": "COPENHAGEN", "func": 0 },
-                    { "type": "freq-vhf", "vhf": 136485 }
+                    { "type": "atsu", "value": { "ident": "EKDK", "name": "COPENHAGEN", "func": 0 } },
+                    { "type": "freq-vhf", "value": 136485 }
                 ]
             }
         ],
-        "min": 0,
-        "mrn": null
-    },
-    "station": "EKDK",
-    "timestamp": 1757825970
+        "min": 12
+    }
 }
 ```
 
 ### Confirm
 
-A termination confirmation message is sent by an aircraft to an ATSU to finish tearing down an active CPDLC connection. This will automatically promote an inactive connection to be the active connection once the confirmation is sent.
+A termination confirmation message is sent by an aircraft to an ATC unit to finish tearing down an active CPDLC connection. This will automatically promote an inactive connection to be the active connection once the confirmation is sent.
 
 A termination confirmation message shall have a type of `DR1` and shall not have any message elements. See below for an example:
 
-```json ""DR1"" collapse={6-7, 9-10}
+```json ""DR1"" collapse={3-5}
 {
-    "method": "CPDLC",
-    "payload": {
+    "label": "BA",
+    "id": 1,
+    "timestamp": "2026-12-15T12:40:00Z",
+    "aircraft": { "flight": "AWE121" },
+    "from": { "type": "aircraft" },
+    "to": { "type": "atc", "id": "EDYY" },
+    "inReplyTo": 1,
+    "data": {
         "type": "DR1",
         "elements": [],
-        "min": 0,
-        "mrn": 0
-    },
-    "station": "EKDK",
-    "timestamp": 1757825970
+        "min": 7,
+        "mrn": 12
+    }
 }
 ```
 
 ### Reject
 
-A termination rejection message is sent by an aircraft in response to a termination request from an ATSU to indicate that an active connection could not be terminated. This can happen for one of two reasons:
+A termination rejection message is sent by an aircraft in response to a termination request from an ATC unit to indicate that an active connection could not be terminated. This can happen for one of two reasons:
 
-1. there is no active connection because the the ATSU is not the CDA, in which case the aircraft shall respond with `DM63 — NOT CURRENT DATA AUTHORITY`; or
-2. the termination request includes `UM117 — CONTACT` or `UM120 — MONITOR` to which the the flight crew respond to with `DM1 UNABLE`.
+1. there is no active connection because the ATC unit is not the CDA, in which case the aircraft shall respond with `DM63 — NOT CURRENT DATA AUTHORITY`; or
+2. the termination request includes `UM117 — CONTACT` or `UM120 — MONITOR` to which the flight crew respond with `DM1 UNABLE`.
 
-A termination request message shall have a type of `DN` (standard downlink message), and must include either `DM63 — NOT CURRENT DATA AUTHORITY` or `DM1 — UNABLE` as the sole message element. See below for an example:
+A termination rejection message shall have a type of `DN` (standard downlink message), and must include either `DM63 — NOT CURRENT DATA AUTHORITY` or `DM1 — UNABLE` as the sole message element. See below for an example:
 
-```json ""DN"" collapse={8-9, 11-12}
+```json ""DN"" collapse={3-5}
 {
-    "method": "CPDLC",
-    "payload": {
+    "label": "BA",
+    "id": 1,
+    "timestamp": "2026-12-15T12:40:00Z",
+    "aircraft": { "flight": "AWE121" },
+    "from": { "type": "aircraft" },
+    "to": { "type": "atc", "id": "EDYY" },
+    "inReplyTo": 1,
+    "data": {
         "type": "DN",
         "elements": [
             { "id": "DM1", "parameters": [] }
         ],
-        "min": 0,
-        "mrn": 0
-    },
-    "station": "EKDK",
-    "timestamp": 1757825970
+        "min": 7,
+        "mrn": 12
+    }
 }
 ```
+
+## Disconnects
+
+Besides a termination, a connection can end in two ways. Both follow section 4.6.2.2 of RTCA DO-258A, and both end
+the aircraft's [logon](/spec/acars/afn#ending-a-logon) with the units involved.
+
+### Pilot logoff
+
+The aircraft shall send a disconnect to every unit it has a connection with, the CDA and the NDA alike, when:
+
+- the pilot logs off from ATC data link, for example by selecting ATC COMM OFF; or
+- the aircraft's flight identification changes. The disconnects are sent with the old flight identification in the
+  envelope's `aircraft` field.
+
+A disconnect from the aircraft is a `DR1` with `DM62 — ERROR [error information]` as its sole message element, with
+the [error code](/spec/cpdlc/parameters#error) `7`, commanded termination. It answers no message, so it has no `mrn` or `inReplyTo`.
+
+```json ""DR1"" collapse={3-5}
+{
+    "label": "BA",
+    "id": 44,
+    "timestamp": "2026-12-15T13:10:00Z",
+    "aircraft": { "flight": "AWE121" },
+    "from": { "type": "aircraft" },
+    "to": { "type": "atc", "id": "EDYY" },
+    "data": {
+        "type": "DR1",
+        "elements": [
+            { "id": "DM62", "parameters": [{ "type": "error", "value": 7 }] }
+        ],
+        "min": 21
+    }
+}
+```
+
+### Unit offline
+
+When an ATC unit with a connection to the aircraft goes offline, for example because the controller disconnects from
+the network, the provider client shall send a disconnect from that unit on its behalf. A disconnect from a unit is an
+uplink `DR1` with no message elements.
+
+- If the unit was the CDA, the aircraft shall end that connection, and also send a `DR1` to the NDA, if one exists, to
+  end that connection too. The aircraft then has no CDA, so the next unit can connect with a new
+  [connection request](#request).
+- If the unit was the NDA, the aircraft shall end that connection only.
+
+The aircraft does not reply to a disconnect from a unit.
+
+```json ""DR1"" collapse={3-5}
+{
+    "label": "AA",
+    "id": 90,
+    "timestamp": "2026-12-15T13:20:00Z",
+    "aircraft": { "flight": "AWE121" },
+    "from": { "type": "atc", "id": "EDYY" },
+    "to": { "type": "aircraft" },
+    "data": {
+        "type": "DR1",
+        "elements": [],
+        "min": 30
+    }
+}
+```
+
+:::note
+ARINC 622 defines the uplink `DR1`, but FANS 1/A ground systems do not normally send it, because a real ATC unit does
+not disappear. FSDLP uses it because a unit on a network can go offline at any time. Without it, the aircraft would
+keep an offline unit as its CDA and reject every other unit's connection request.
+:::

@@ -6,7 +6,7 @@ import { Badge } from '@astrojs/starlight/components';
 import Messages from '../../../components/Messages.astro';
 
 
-A message sent from an ATSU to an aircraft is known as an **uplink**. Depending on the [response attribute](#response-attributes) of a given message, an aircraft may or may not have to respond with one of the allowed [downlink](/spec/cpdlc/downlink) messages.
+A message sent from an ATC unit to an aircraft is known as an **uplink**. Depending on the [response attribute](#response-attributes) of a given message, an aircraft may or may not have to respond with one of the allowed [downlink](/spec/cpdlc/downlink) messages.
 
 
 ## Response Attributes
@@ -112,7 +112,11 @@ A message sent from an ATSU to an aircraft is known as an **uplink**. Depending 
         {},
         { id: "UM19", resp: "W/U", str: "MAINTAIN [altitude]" },
         { id: "UM20", resp: "W/U", str: "CLIMB TO [altitude]" },
+        { id: "UM21", resp: "W/U", str: "AT [time] CLIMB TO [altitude]" },
+        { id: "UM22", resp: "W/U", str: "AT [position] CLIMB TO [altitude]" },
         { id: "UM23", resp: "W/U", str: "DESCEND TO [altitude]" },
+        { id: "UM24", resp: "W/U", str: "AT [time] DESCEND TO [altitude]" },
+        { id: "UM25", resp: "W/U", str: "AT [position] DESCEND TO [altitude]" },
         { id: "UM26", resp: "W/U", str: "CLIMB TO REACH [altitude] BY [time]" },
         { id: "UM27", resp: "W/U", str: "CLIMB TO REACH [altitude] BY [position]" },
         { id: "UM28", resp: "W/U", str: "DESCEND TO REACH [altitude] BY [time]" },
@@ -163,6 +167,7 @@ A message sent from an ATSU to an aircraft is known as an **uplink**. Depending 
         { id: "UM120", resp: "W/U", str: "MONITOR [unit name] [frequency]" },
         { id: "UM123", resp: "W/U", str: "SQUAWK [beacon code]" },
         { id: "UM127", resp: "R", str: "REPORT BACK ON ROUTE" },
+        { id: "UM133", resp: "NE", str: "CONFIRM ALTITUDE" },
         { id: "UM134", resp: "NE", str: "CONFIRM SPEED" },
         { id: "UM135", resp: "NE", str: "CONFIRM ASSIGNED ALTITUDE" },
         { id: "UM137", resp: "NE", str: "CONFIRM ASSIGNED ROUTE" },
@@ -171,14 +176,60 @@ A message sent from an ATSU to an aircraft is known as an **uplink**. Depending 
         { id: "UM154", resp: "R", str: "RADAR SERVICES TERMINATED" },
         { id: "UM157", resp: "R", str: "CHECK STUCK MICROPHONE [frequency]" },
         { id: "UM159", resp: "N", str: "ERROR [error information]" },
-        { id: "UM160", resp: "N", str: "NEXT DATA AUTHORITY [facility ident]" },
+        { id: "UM160", resp: "N", str: "NEXT DATA AUTHORITY [logon code]" },
         { id: "UM161", resp: "N", str: "END SERVICE" },
-        { id: "UM163", resp: "N", str: "[atsu unit]" },
+        { id: "UM162", resp: "NE", str: "SERVICE UNAVAILABLE" },
+        { id: "UM163", resp: "N", str: "[logon code]" },
+        { id: "UM165", resp: "N", str: "THEN" },
         { id: "UM166", resp: "N", str: "DUE TO TRAFFIC" },
         { id: "UM167", resp: "N", str: "DUE TO AIRSPACE RESTRICTION" },
+        { id: "UM171", resp: "W/U", str: "CLIMB AT [vertical rate] MINIMUM" },
+        { id: "UM172", resp: "W/U", str: "CLIMB AT [vertical rate] MAXIMUM" },
+        { id: "UM173", resp: "W/U", str: "DESCEND AT [vertical rate] MINIMUM" },
+        { id: "UM174", resp: "W/U", str: "DESCEND AT [vertical rate] MAXIMUM" },
+        { id: "UM177", resp: "NE", str: "AT PILOTS DISCRETION" },
         { id: "UM179", resp: "W/U", str: "SQUAWK IDENT" },
         { id: "UM183", resp: "N", str: "CURRENT ATC UNIT [unit name]" },
+        { id: "UM190", resp: "W/U", str: "FLY HEADING [degrees]" },
+        { id: "UM211", resp: "N", str: "REQUEST FORWARDED" },
+        { id: "UM213", resp: "R", str: "[position] ALTIMETER [altimeter]" },
+        { id: "UM215", resp: "W/U", str: "TURN [direction] [degrees]" },
+        { id: "UM222", resp: "R", str: "NO SPEED RESTRICTION" },
+        { id: "UM231", resp: "NE", str: "STATE PREFERRED LEVEL" },
+        { id: "UM232", resp: "NE", str: "STATE TOP OF DESCENT" },
+        { id: "UM237", resp: "N", str: "REQUEST AGAIN WITH NEXT UNIT" },
         {},
         { id: "UM169", resp: "R", str: "[text]" },
+        { id: "UM196", resp: "W/U", str: "[text]" },
+        { id: "UM205", resp: "A/N", str: "[text]" },
     ]}
 />
+
+### UM120: Monitor
+
+The aircraft may add `DM89 — MONITORING [unit name] [frequency]` to the `DM0 — WILCO` answering `UM120 — MONITOR [unit name] [frequency]`, repeating the uplink's unit and frequency. It shall not send `DM89` in answer to `UM117 — CONTACT [unit name] [frequency]`, as the pilot then contacts the unit by voice.
+
+### UM148: When Can You Accept
+
+The aircraft answers `UM148 — WHEN CAN YOU ACCEPT [altitude]` with one of the following [downlink](/spec/cpdlc/downlink#list-of-messages) messages, with an `mrn` of the uplink's `min`:
+
+- `DM81 — WE CAN ACCEPT [altitude] AT [time]`, giving the time from which the aircraft can accept the level.
+- `DM82 — WE CANNOT ACCEPT [altitude]`, if it cannot accept the level.
+
+The `[altitude]` in the reply should be the one in the UM148. As UM148 has the `NE` attribute, the exchange is closed when the uplink is sent, and the reply is informative.
+
+### UM213: Altimeter
+
+The `[position]` of `UM213 — [position] ALTIMETER [altimeter]` should be the [`pos-airport`](/spec/cpdlc/parameters#pos-airport) whose altimeter setting is given.
+
+### UM215: Turn
+
+The `[degrees]` of `UM215 — TURN [direction] [degrees]` is the number of degrees to turn by, not a heading. Its `[direction]` shall be left or right.
+
+### UM231 and UM232: Preferred Level and Top of Descent
+
+The aircraft answers `UM231 — STATE PREFERRED LEVEL` with `DM106 — PREFERRED LEVEL [altitude]`, and `UM232 — STATE TOP OF DESCENT` with `DM109 — TOP OF DESCENT [time]`, giving its estimated time at the top of descent, each with an `mrn` of the uplink's `min`. As with UM148, both uplinks have the `NE` attribute, so the exchange is closed when the uplink is sent, and the reply is informative.
+
+### Free Text
+
+Free text takes the response attribute of the element chosen to carry it: `UM169` when the aircraft must answer `ROGER`, `UM196` when it must answer `WILCO` or `UNABLE`, and `UM205` when it must answer `AFFIRM` or `NEGATIVE`.

@@ -1,0 +1,128 @@
+---
+title: Out, Off, On, In (OOOI)
+---
+
+OOOI reports tell the airline when the aircraft reaches the four main events of a flight. They are sent automatically
+by the airborne client, as downlinks to the `company` address:
+
+| Event | Label | Typical trigger                                           |
+|-------|-------|-----------------------------------------------------------|
+| Out   | `QP`  | All doors closed and the parking brake released at the gate |
+| Off   | `QQ`  | The aircraft leaves the ground on take-off                |
+| On    | `QR`  | The aircraft touches down on landing                      |
+| In    | `QS`  | The parking brake set and a door opened at the gate       |
+
+Each report shall be sent once, when the airborne client detects its event. How the airborne client detects an event
+is up to the aircraft; the triggers above are typical.
+
+FSDLP uses the ICAO-code OOOI reports of ARINC 620 (`QP` to `QS`). ARINC 620 also defines reports with IATA codes
+(`QA` to `QD`), which FSDLP does not use.
+
+## Common fields
+
+All four reports have these fields:
+
+| Key                  | Required | Description                                                |
+|----------------------|----------|------------------------------------------------------------|
+| `departureAirport`   | Yes      | ICAO code of the departure airport.                        |
+| `destinationAirport` | Yes      | ICAO code of the destination airport.                      |
+| `time`               | Yes      | Time of the event, as an ISO 8601 date and time in UTC.    |
+| `freeText`           | No       | Text added by the crew, up to 220 characters.              |
+
+The flight identification is in the envelope's `aircraft` field.
+
+ARINC 620 gives the event time as `hhmm`. FSDLP uses a full date and time, so that a flight that crosses midnight is
+not ambiguous. See [value encodings](/spec/acars#value-encodings).
+
+### Fuel
+
+The Out and In reports can carry fuel quantities. Fuel is given as a whole number in the unit named by `fuelUnit`:
+
+| Key        | Required                     | Description                         |
+|------------|------------------------------|-------------------------------------|
+| `fuelUnit` | If any fuel field is present | `lb` for pounds or `kg` for kilograms. |
+
+## QP: Out
+
+| Key           | Required | Description                                       |
+|---------------|----------|---------------------------------------------------|
+| `fuelOnBoard` | No       | Fuel on board at the Out event.                   |
+| `boardedFuel` | No       | Fuel loaded before the flight.                    |
+
+```json collapse={3-5}
+{
+    "label": "QP",
+    "id": 3,
+    "timestamp": "2026-12-15T12:52:00Z",
+    "aircraft": { "flight": "DAL104" },
+    "from": { "type": "aircraft" },
+    "to": { "type": "company" },
+    "data": {
+        "departureAirport": "KMIA",
+        "destinationAirport": "KBOS",
+        "time": "2026-12-15T12:52:00Z",
+        "fuelOnBoard": 21400,
+        "boardedFuel": 15200,
+        "fuelUnit": "lb"
+    }
+}
+```
+
+## QQ: Off
+
+The Off report has only the [common fields](#common-fields).
+
+```json
+{
+    "departureAirport": "KMIA",
+    "destinationAirport": "KBOS",
+    "time": "2026-12-15T13:09:00Z"
+}
+```
+
+## QR: On
+
+The On report has only the [common fields](#common-fields).
+
+```json
+{
+    "departureAirport": "KMIA",
+    "destinationAirport": "KBOS",
+    "time": "2026-12-15T15:41:00Z"
+}
+```
+
+## QS: In
+
+| Key           | Required | Description                                                                |
+|---------------|----------|----------------------------------------------------------------------------|
+| `fuelOnBoard` | No       | Fuel on board at the In event.                                             |
+| `pilotFlying` | No       | Who flew the take-off and landing, as one of the codes below.              |
+
+| Code | Take-off      | Landing       |
+|------|---------------|---------------|
+| `1`  | –             | Captain       |
+| `2`  | –             | First officer |
+| `3`  | Captain       | First officer |
+| `4`  | First officer | Captain       |
+| `5`  | Captain       | Captain       |
+| `6`  | First officer | First officer |
+| `7`  | Captain       | Autoland      |
+| `8`  | First officer | Autoland      |
+
+Codes `1` and `2` only say who landed. They come from the first version of ARINC 620 and are kept for compatibility.
+
+```json
+{
+    "departureAirport": "KMIA",
+    "destinationAirport": "KBOS",
+    "time": "2026-12-15T15:50:00Z",
+    "fuelOnBoard": 6300,
+    "fuelUnit": "lb",
+    "pilotFlying": 4
+}
+```
+
+:::note
+ARINC 620 also gives the In report a one-digit landing category, but does not define its values. FSDLP leaves it out.
+:::

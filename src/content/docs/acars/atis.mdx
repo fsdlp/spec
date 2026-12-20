@@ -1,0 +1,97 @@
+---
+title: ATIS
+---
+
+The aircraft can request the current arrival or departure ATIS for an airport. The exchange has two messages: the
+aircraft requests the ATIS (B9) and the ground sends it (A9). There is no readback.
+
+Each request is answered once. FSDLP does not support automatic ATIS updates: to get a newer ATIS, the aircraft
+sends a new request.
+
+If the ground cannot send the ATIS, it replies with a [Flight System Message](/spec/acars/fsm) instead, with
+`supplemental1` set to `REQUEST BEING PROCESSED` and `supplemental2` set to `STANDBY` or
+`REVERT TO VOICE PROCEDURES`.
+
+## Addressing
+
+An ATIS request does not need an [AFN logon](/spec/acars/afn). Both messages use the
+[`airport` address](/spec/transport#the-airport-address) of the airport, even when the ATIS is published by a station:
+
+| Message | `from` / `to`                               |
+|---------|---------------------------------------------|
+| `B9`    | To the `airport` address of `airport`.      |
+| `A9`    | From the `airport` address of `airport`.    |
+
+The `id` of the address shall be the same as the `airport` field. An FSM in reply to a `B9` is also sent from the
+`airport` address.
+
+The `A9`, or an FSM sent instead, is a [reply](/spec/transport#replies) to the `B9`, and carries its `id` in
+`inReplyTo`.
+
+The envelope of an ATIS for KPIT, with `data` as shown [below](#a9-deliver-atis):
+
+```json collapse={3-5}
+{
+    "label": "A9",
+    "id": 61,
+    "timestamp": "2026-12-15T14:55:00Z",
+    "aircraft": { "flight": "DAL104" },
+    "from": { "type": "airport", "id": "KPIT" },
+    "to": { "type": "aircraft" },
+    "inReplyTo": 12,
+    "data": {}
+}
+```
+
+## B9: Request ATIS
+
+The ATIS request. FSDLP follows version 2 of the request in ARINC 623-3 (Appendix B). 
+
+| Key                 | Required | Description                                                                                         |
+|---------------------|----------|-----------------------------------------------------------------------------------------------------|
+| `airport`           | Yes      | ICAO code of the airport.                                                                           |
+| `type`              | Yes      | `A` for the arrival ATIS, or `D` for the departure ATIS.                                            |
+
+```json
+{
+    "airport": "KPIT",
+    "type": "A"
+}
+```
+
+ARINC 623 also defines the types `C` (arrival ATIS with automatic updates), `T` (stop automatic updates) and `E`
+(en-route information or VOLMET). FSDLP does not support them. A provider client that receives any `type` other than
+`A` or `D` shall reply with a [Flight System Message](/spec/acars/fsm) with `status` set to `REJECTED`.
+
+## A9: Deliver ATIS
+
+The ATIS report, sent in reply to a request.
+
+| Key       | Required | Description                                                     |
+|-----------|----------|-----------------------------------------------------------------|
+| `airport` | Yes      | ICAO code of the airport.                                       |
+| `type`    | Yes      | `A` or `D`, as in the request being answered.                   |
+| `atisId`  | Yes      | Letter of the ATIS, e.g. `E`.                                   |
+| `time`    | Yes      | Time the ATIS was issued, in UTC (`hhmm`).                      |
+| `text`    | Yes      | The ATIS as free text, at most 800 characters.                  |
+
+```json
+{
+    "airport": "KPIT",
+    "type": "A",
+    "atisId": "E",
+    "time": "1452",
+    "text": "ILS RWY 28C IN USE. WIND 280/10 VIS 10 SCT028 BKN050 TEMP 12 DEWPOINT 04 ALTIMETER 3002"
+}
+```
+
+### Airports with a single ATIS
+
+Some airports broadcast separate arrival and departure ATIS, others a single ATIS for both. If the airport has a
+single ATIS, the provider client shall send it in reply to either type of request. The `type` of the report is the
+`type` of the request.
+
+### ATIS text
+
+The ATIS is sent as free text, as written by the ATIS provider or controller. ARINC 623 recommends that NOTAMs are not
+appended to it, to keep it short.
